@@ -1,0 +1,38 @@
+[
+ [
+  "hello.asm",
+  "Hello, assembly"
+ ],
+ [
+  "add-numbers.asm",
+  "Add two numbers"
+ ],
+ [
+  "array-sum.asm",
+  "Sum an array"
+ ],
+ [
+  "factorial.asm",
+  "Factorial (procedures)"
+ ],
+ [
+  "reverse.asm",
+  "Reverse a string"
+ ],
+ [
+  "guess.asm",
+  "Guessing game"
+ ],
+ [
+  "colors.asm",
+  "Colours and arrow keys"
+ ],
+ [
+  "files.asm",
+  "Read and write a file"
+ ],
+ [
+  "floats.asm",
+  "Floating point"
+ ]
+]

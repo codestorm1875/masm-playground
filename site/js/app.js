@@ -1,0 +1,680 @@
+import { highlight } from './highlight.js';
+import { makeKey, SHIFT, CTRL, ALT } from './keys.js';
+
+const $ = id => document.getElementById(id);
+const SHARED = location.hash.startsWith('#code=');
+const STORE = SHARED ? 'masm.shared' : 'masm.work';
+const SOURCE = /\.(asm|inc)$/i;
+
+const ui = { code: $('code'), paint: $('paint'), gutter: $('gutter'), tabs: $('tabs'), problems: $('problems'), screen: $('screen'), keys: $('keys'), status: $('status') };
+let project = { files: [], active: 0, breakpoints: [] };
+let state = 'loading', mark = null, listing = '', screenBase = 0, screenRows = new Map(), outputs = new Set();
+let worker, restarting = false;
+
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => $('toast').classList.remove('show'), 3500);
+}
+
+function save() {
+  try { localStorage.setItem(STORE, JSON.stringify(project)); } catch { toast('Your browser would not save this. Download a copy to keep it.'); }
+}
+
+const active = () => project.files[project.active];
+
+function drawTabs() {
+  ui.tabs.replaceChildren(...project.files.map((file, i) => {
+    const tab = document.createElement('div');
+    tab.className = 'tab' + (i === project.active ? ' on' : '');
+    const name = document.createElement('button');
+    name.textContent = file.name;
+    name.setAttribute('aria-current', i === project.active);
+    name.title = i === project.active ? 'Click again to rename' : file.name;
+    name.onclick = () => i === project.active ? rename(i) : select(i);
+    tab.append(name);
+    if (project.files.length > 1) {
+      const close = document.createElement('button');
+      close.className = 'close';
+      close.textContent = '×';
+      close.setAttribute('aria-label', `Delete ${file.name}`);
+      close.onclick = () => remove(i);
+      tab.append(close);
+    }
+    return tab;
+  }));
+}
+
+function select(i) {
+  project.active = i;
+  ui.code.value = active().text;
+  drawTabs();
+  drawCode();
+  save();
+}
+
+function drawCode() {
+  const { text, name } = active();
+  ui.paint.innerHTML = SOURCE.test(name) ? highlight(text) : highlight('').trim() + text.replace(/[&<]/g, c => c === '&' ? '&amp;' : '&lt;') + '\n';
+  const count = text.split('\n').length;
+  const points = new Set(project.breakpoints.filter(b => b.file === name).map(b => b.line));
+  if (ui.gutter.childElementCount !== count) {
+    ui.gutter.replaceChildren(...Array.from({ length: count }, (_, i) => {
+      const b = document.createElement('button');
+      b.textContent = i + 1;
+      b.tabIndex = -1;
+      b.dataset.line = i + 1;
+      return b;
+    }));
+  }
+  [...ui.gutter.children].forEach((b, i) => {
+    const line = i + 1, here = mark && mark.file === name && mark.line === line;
+    b.className = (points.has(line) ? 'point ' : '') + (here ? mark.kind : '');
+    b.title = points.has(line) ? 'Remove breakpoint' : 'Pause here when running';
+  });
+  const band = $('band');
+  band.hidden = !(mark && mark.file === name);
+  if (!band.hidden) {
+    band.className = mark.kind;
+    band.style.top = `calc(var(--pad) + ${mark.line - 1} * var(--line))`;
+  }
+  scrollSync();
+}
+
+function scrollSync() {
+  const { scrollTop, scrollLeft } = ui.code;
+  ui.paint.style.transform = `translate(${-scrollLeft}px, ${-scrollTop}px)`;
+  ui.gutter.style.transform = `translateY(${-scrollTop}px)`;
+  $('band').style.transform = `translateY(${-scrollTop}px)`;
+}
+
+function setMark(file, line, kind) {
+  mark = line ? { file, line, kind } : null;
+  const i = project.files.findIndex(f => f.name === file);
+  if (mark && i >= 0) {
+    if (i !== project.active) select(i);
+    const height = parseFloat(getComputedStyle(ui.code).lineHeight), y = (line - 1) * height;
+    if (y < ui.code.scrollTop + height || y > ui.code.scrollTop + ui.code.clientHeight - 3 * height) ui.code.scrollTop = y - ui.code.clientHeight / 3;
+  }
+  drawCode();
+}
+
+function goTo(file, line, kind = 'error') {
+  show('code');
+  const i = project.files.findIndex(f => f.name.toLowerCase() === file.toLowerCase());
+  if (i < 0) return;
+  if (i !== project.active) select(i);
+  const start = active().text.split('\n').slice(0, line - 1).join('\n').length + (line > 1 ? 1 : 0);
+  const end = active().text.indexOf('\n', start);
+  ui.code.focus();
+  ui.code.setSelectionRange(start, end < 0 ? active().text.length : end);
+  setMark(file, line, kind);
+}
+
+function ask({ title, text = '', value = null, buttons }) {
+  const dialog = $('ask'), input = $('ask-input');
+  $('ask-title').textContent = title;
+  $('ask-text').textContent = text;
+  input.hidden = value === null;
+  input.value = value ?? '';
+  return new Promise(resolve => {
+    let answer = null;
+    $('ask-buttons').replaceChildren(...buttons.map(([label, result], i) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.className = i === 0 ? 'primary' : '';
+      b.type = i === 0 ? 'submit' : 'button';
+      b.onclick = e => { e.preventDefault(); answer = result === true ? input.value.trim() : result; dialog.close(); };
+      return b;
+    }));
+    dialog.onclose = () => resolve(answer);
+    dialog.showModal();
+    if (value !== null) input.select();
+  });
+}
+
+function validName(name, except = -1) {
+  if (!/^[\w][\w .-]*\.\w+$/.test(name)) return 'Use a simple name with an extension, like sum.asm or data.txt.';
+  if (project.files.some((f, i) => i !== except && f.name.toLowerCase() === name.toLowerCase())) return `There is already a file called ${name}.`;
+  return null;
+}
+
+async function rename(i) {
+  const old = project.files[i].name;
+  const name = await ask({ title: 'Rename file', value: old, buttons: [['Rename', true], ['Cancel', null]] });
+  if (!name || name === old) return;
+  const problem = validName(name, i);
+  if (problem) return toast(problem);
+  project.breakpoints.forEach(b => { if (b.file === old) b.file = name; });
+  project.files[i].name = name;
+  drawTabs(); drawCode(); save();
+}
+
+async function add() {
+  const name = await ask({ title: 'New file', text: 'All .asm files in the project are built together. Only one of them should end with "END main".', value: 'procs.asm', buttons: [['Create', true], ['Cancel', null]] });
+  if (!name) return;
+  const problem = validName(name);
+  if (problem) return toast(problem);
+  project.files.push({ name, text: /\.asm$/i.test(name) ? 'INCLUDE Irvine32.inc\n\n.code\n\nEND\n' : '' });
+  select(project.files.length - 1);
+}
+
+async function remove(i) {
+  const { name } = project.files[i];
+  if (!await ask({ title: `Delete ${name}?`, text: 'This cannot be undone.', buttons: [['Delete', 'yes'], ['Keep it', null]] })) return;
+  project.files.splice(i, 1);
+  project.breakpoints = project.breakpoints.filter(b => b.file !== name);
+  select(Math.max(0, project.active - (i <= project.active ? 1 : 0)));
+}
+
+const encoder = new TextEncoder();
+const toBytes = f => f.latin ? Uint8Array.from(f.text, c => c.charCodeAt(0)) : encoder.encode(f.text);
+
+function setState(next, message) {
+  state = next;
+  const busy = next === 'running' || next === 'waiting', paused = next === 'paused';
+  $('run').disabled = $('debug').disabled = busy || paused || next === 'loading';
+  $('stop').disabled = !busy && !paused;
+  for (const id of ['resume', 'step', 'over', 'out', 'instruction', 'restart']) $(id).disabled = !paused;
+  ui.status.textContent = message;
+  ui.status.dataset.state = next;
+  document.body.dataset.state = next;
+}
+
+function run(debug = false) {
+  if (state === 'loading' || state === 'running' || state === 'waiting' || state === 'paused') return;
+  mark = null;
+  drawCode();
+  problems([]);
+  ui.screen.replaceChildren(ui.keys);
+  screenRows = new Map();
+  screenBase = 0;
+  before = null;
+  codePoints = new Set();
+  outputs = new Set();
+  if (debug) panels(true);
+  show(debug ? 'debugger' : 'console');
+  setState('running', 'Building…');
+  worker.postMessage({
+    type: 'run', debug, args: $('args').value.trim(), breakpoints: allPoints(),
+    sources: project.files.filter(f => SOURCE.test(f.name)).map(({ name, text }) => ({ name, text: text.replace(/\r?\n/g, '\r\n') })),
+    files: project.files.filter(f => !SOURCE.test(f.name)).map(f => ({ name: f.name, data: toBytes(f) })),
+  });
+  if (!debug) ui.keys.focus({ preventScroll: true });
+}
+
+function problems(messages) {
+  ui.problems.hidden = !messages.length;
+  $('problem-list').replaceChildren(...messages.map(text => {
+    const at = /^\s*(.+?)\((\d+)\)\s*:\s*(.*)$/.exec(text);
+    const item = document.createElement('li');
+    item.className = /warning/i.test(text) ? 'warning' : 'error';
+    if (at && project.files.some(f => f.name.toLowerCase() === at[1].toLowerCase())) {
+      const b = document.createElement('button');
+      const where = document.createElement('b');
+      where.textContent = `${at[1]}, line ${at[2]}`;
+      b.append(where, ' ' + at[3]);
+      b.onclick = () => goTo(at[1], Number(at[2]));
+      item.append(b);
+    } else item.textContent = text;
+    return item;
+  }));
+}
+
+let cursor = { x: 0, y: 0, top: 0, total: 0 }, settled = 0;
+function followCursor() {
+  const box = ui.screen, size = parseFloat(getComputedStyle(box).fontSize), row = size * 1.3;
+  box.style.paddingBottom = `${cursor.total > 25 ? Math.max(10, box.clientHeight - 10 - 25 * row) : 10}px`;
+  if (cursor.total > 25 && Math.abs(box.scrollTop - settled) > row * 2) return;
+  box.scrollTop = Math.max(cursor.top && cursor.top * row + 10, (cursor.y + 1) * row + 20 - box.clientHeight);
+  box.scrollLeft = Math.max(0, (cursor.x + 2) * size * .6 + 20 - box.clientWidth);
+  settled = box.scrollTop;
+}
+
+function drawScreen({ first, total, lines, x, y, visible }) {
+  for (const [n, runs] of lines) {
+    let row = screenRows.get(n);
+    if (!row) {
+      row = document.createElement('div');
+      row.className = 'row';
+      row.dataset.n = n;
+      let after = null;
+      for (let k = n - 1; k >= first && !after; k--) after = screenRows.get(k);
+      if (after) after.after(row); else ui.screen.prepend(row);
+      screenRows.set(n, row);
+    }
+    row.replaceChildren(...runs.map(([attr, text]) => {
+      const s = document.createElement('span');
+      s.textContent = text;
+      if (attr !== 7) s.className = `f${attr & 15} b${attr >> 4 & 15}`;
+      return s;
+    }));
+  }
+  for (; screenBase < first; screenBase++) { screenRows.get(screenBase)?.remove(); screenRows.delete(screenBase); }
+  ui.keys.style.setProperty('--x', x);
+  ui.keys.style.setProperty('--y', y - first);
+  ui.keys.classList.toggle('blind', !visible);
+  cursor = { x, y: y - first, top: Math.max(0, total - 25 - first), total };
+  followCursor();
+}
+
+let before = null, codeRows = new Map(), codePoints = new Set(), code = [];
+const hex = (v, n = 8) => (v >>> 0).toString(16).toUpperCase().padStart(n, '0');
+function el(tag, kind, text, props = {}) {
+  const e = document.createElement(tag);
+  if (kind) e.className = kind;
+  if (text !== undefined) e.textContent = text;
+  return Object.assign(e, props);
+}
+const goMemory = query => { worker.postMessage({ type: 'memory', query }); if (matchMedia('(max-width: 860px)').matches) $('memory-panel').scrollIntoView({ block: 'start' }); };
+const link = (kind, text, address, title) => el('button', 'jump ' + kind, text, { title, onclick: () => goMemory(hex(address)) });
+
+function drawCodeList() {
+  const names = new Map(project.files.map(f => [f.name, f.text.split('\n')]));
+  codeRows = new Map();
+  let shown = '';
+  const out = [];
+  for (const c of code) {
+    if (c.label) out.push(el('div', 'code-label', c.label + ':'));
+    const key = c.line ? `${c.file}:${c.line}` : shown;
+    if (c.line && key !== shown) {
+      shown = key;
+      out.push(el('button', 'code-source', `${c.line}  ${(names.get(c.file)?.[c.line - 1] ?? '').trim()}`, { title: 'Show this line in the editor', onclick: () => reveal(c.file, c.line) }));
+    }
+    const row = el('div', 'code-row'), [, name, rest] = /^(\S+)(.*)$/.exec(c.text);
+    const text = el('span', 'ins');
+    text.append(el('b', '', name));
+    for (const part of rest.split(/(\b(?:e?(?:[abcd]x|[sd]i|[sb]p)|[abcd][lh]|st(?:\(\d\))?)\b|\b\d[\dA-F]*h?\b)/)) {
+      if (/^(e|[abcd][xlh]$|[sd]i$|[sb]p$|st)/.test(part) && part.length < 6) text.append(el('span', 't-register', part));
+      else if (/^\d/.test(part)) text.append(el('span', 't-number', part));
+      else if (part) text.append(part);
+    }
+    row.append(el('button', 'address', hex(c.address), { title: 'Pause here', onclick: () => toggleAddress(c) }), el('span', 'bytes', c.bytes.map(b => hex(b, 2)).join(' ')), text);
+    codeRows.set(c.address, row);
+    out.push(row);
+  }
+  $('listing-rows').replaceChildren(...out);
+  document.querySelector('#machine-code .empty').hidden = !!code.length;
+  drawPoints();
+}
+function drawPoints() {
+  for (const c of code) {
+    const on = codePoints.has(c.address) || (c.line && project.breakpoints.some(b => b.file === c.file && b.line === c.line));
+    codeRows.get(c.address).classList.toggle('point', !!on);
+  }
+}
+const allPoints = () => [...project.breakpoints, ...[...codePoints].map(address => ({ address }))];
+const sendPoints = () => { worker.postMessage({ type: 'breakpoints', breakpoints: allPoints() }); drawPoints(); };
+function toggleAddress(c) {
+  if (c.line) return toggleLine(c.file, c.line);
+  if (!codePoints.delete(c.address)) codePoints.add(c.address);
+  sendPoints();
+}
+function toggleLine(file, line) {
+  const i = project.breakpoints.findIndex(b => b.file === file && b.line === line);
+  if (i >= 0) project.breakpoints.splice(i, 1); else project.breakpoints.push({ file, line });
+  sendPoints();
+  drawCode();
+  save();
+}
+function reveal(file, line) { show('code'); goTo(file, line, 'found'); }
+
+function drawMachine(s) {
+  const was = (kind, key) => before?.[kind].find(x => (Array.isArray(x) ? x[0] : x.address) === key);
+  const pair = (name, value, title, changed, address) => {
+    const d = el('div', 'reg' + (changed ? ' changed' : ''), undefined, { title });
+    d.append(el('span', 'name', name), address === undefined ? el('b', '', value) : link('', value, address, title));
+    return d;
+  };
+  $('regs').replaceChildren(
+    ...s.regs.map(([n, v]) => pair(n, hex(v), `${v} unsigned, ${v | 0} signed`, before && was('regs', n)[1] !== v, v)),
+    pair('EIP', hex(s.eip), 'The next instruction', false),
+    pair('EFL', hex(s.eflags), 'All the flags as one number', before && before.eflags !== s.eflags));
+  const full = { CF: 'Carry', ZF: 'Zero', SF: 'Sign', OF: 'Overflow', PF: 'Parity', AF: 'Auxiliary carry', DF: 'Direction' };
+  $('flags').replaceChildren(...s.flags.map(([n, v]) => el('span', 'flag' + (v ? ' set' : '') + (before && was('flags', n)[1] !== v ? ' changed' : ''), `${n} ${v}`, { title: `${full[n]} flag is ${v ? 'set' : 'clear'}` })));
+  $('fpu').replaceChildren(...s.fpu.map(([n, v]) => pair(n, v, '', before && was('fpu', n)?.[1] !== v)));
+  $('fpu-part').hidden = !s.fpu.length;
+  const table = kind => s[kind].map(v => {
+    const old = was(kind, v.address), row = el('div', 'var' + (before && before.procedure === s.procedure && old && old.value !== v.value ? ' changed' : ''));
+    row.append(link('t-label', v.name, v.address, `At ${hex(v.address)}. Show in memory`), el('span', 'type', v.type), el('b', '', v.value));
+    return row;
+  });
+  $('locals').replaceChildren(...table('locals'));
+  $('locals-title').textContent = `Parameters and locals in ${s.procedure}`;
+  $('locals-part').hidden = !s.locals.length;
+  $('variables').replaceChildren(...(s.variables.length ? table('variables') : [el('p', 'empty', 'This program has no named variables.')]));
+  $('stack').replaceChildren(...s.stack.map(x => {
+    const old = was('stack', x.address), row = el('div', 'slot' + (before && (!old || old.value !== x.value) ? ' changed' : ''));
+    row.append(el('span', 'address', hex(x.address)), link('', hex(x.value), x.value, `${x.value | 0}. Show in memory`), el('span', 'note', x.note ?? (x.value < 1e6 || x.value > 0xfff00000 ? String(x.value | 0) : '')), el('span', 'marks', x.marks.length ? '← ' + x.marks.join(', ') : ''));
+    return row;
+  }));
+  drawMemory(s.memory);
+  for (const row of document.querySelectorAll('.code-row.here')) row.classList.remove('here');
+  const here = codeRows.get(s.eip);
+  if (here && state !== 'done') { here.classList.add('here'); within(here); }
+  before = s;
+}
+function within(row) {
+  const box = row.closest('.scroll'), a = row.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (a.top < b.top + 30 || a.bottom > b.bottom - 30) box.scrollTop += a.top - b.top - b.height / 3;
+}
+function drawMemory({ address, bytes, label }) {
+  const old = before?.memory.address === address ? before.memory.bytes : null, width = 8, rows = [];
+  for (let i = 0; i < bytes.length; i += width) {
+    const row = el('div', 'mem'), part = bytes.slice(i, i + width);
+    row.append(el('span', 'address', hex(address + i)));
+    const cells = el('span', 'cells');
+    part.forEach((b, k) => cells.append(el('i', b === null ? 'none' : (old && old[i + k] !== b ? 'changed' : b ? '' : 'zero'), b === null ? '··' : hex(b, 2))));
+    row.append(cells, el('span', 'ascii', part.map(b => b >= 32 && b < 127 ? String.fromCharCode(b) : '·').join('')));
+    rows.push(row);
+  }
+  $('memory').replaceChildren(...rows);
+  $('memory').title = label ? `Starts at ${label}` : '';
+}
+
+function show(view) {
+  document.body.dataset.view = view;
+  for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.view === view);
+  if (view === 'code') scrollSync();
+}
+function panels(on) {
+  document.body.classList.toggle('debugging', on);
+  $('panels').setAttribute('aria-pressed', on);
+  $('panels').textContent = on ? 'Hide debugger panels' : 'Show debugger panels';
+}
+
+function addOutput({ name, data }) {
+  const text = String.fromCharCode(...data.subarray(0, 200000));
+  const i = project.files.findIndex(f => f.name.toLowerCase() === name.toLowerCase());
+  if (i >= 0 && SOURCE.test(project.files[i].name)) return;
+  if (i >= 0) Object.assign(project.files[i], { text, latin: true });
+  else if (project.files.length < 40) project.files.push({ name, text, latin: true });
+  outputs.add(name);
+}
+
+function ended() {
+  if (outputs.size) {
+    drawTabs();
+    if (outputs.has(active().name)) { ui.code.value = active().text; drawCode(); }
+    save();
+    toast(`Your program wrote ${[...outputs].join(', ')}. Open it from the tabs.`);
+  }
+}
+
+const BUTTONS = [
+  [['OK', 1]], [['OK', 1], ['Cancel', 2]], [['Abort', 3], ['Retry', 4], ['Ignore', 5]],
+  [['Yes', 6], ['No', 7], ['Cancel', 2]], [['Yes', 6], ['No', 7]], [['Retry', 4], ['Cancel', 2]], [['Cancel', 2], ['Try Again', 10], ['Continue', 11]],
+];
+
+const events = {
+  ready() { setState('ready', 'Ready'); },
+  broken({ message }) { setState('failed', 'Something went wrong'); problems([`The playground hit a problem: ${message}. Try reloading the page.`]); },
+  built({ ok, stage, messages, listing: text }) {
+    problems(messages);
+    listing = text ?? '';
+    $('listing').disabled = !listing;
+    if (!ok) {
+      setState('failed', stage === 'link' ? 'Could not link' : 'Could not assemble');
+      const first = messages.map(m => /^\s*(.+?)\((\d+)\)/.exec(m)).find(Boolean);
+      show('code');
+      if (first) setMark(project.files.find(f => f.name.toLowerCase() === first[1].toLowerCase())?.name, Number(first[2]), 'error');
+    }
+  },
+  running() { mark = null; drawCode(); setState('running', 'Running'); ui.keys.focus({ preventScroll: true }); },
+  waiting() { if (matchMedia('(max-width: 860px)').matches) show('console'); setState('waiting', 'Waiting for you to type'); },
+  screen: drawScreen,
+  code({ code: list }) { code = list; drawCodeList(); },
+  look({ snapshot }) { const keep = before; before = null; drawMemory(snapshot.memory); before = keep ? { ...keep, memory: snapshot.memory } : keep; },
+  lost({ query }) { toast(`Nothing called "${query}". Try a variable name, a register or a hex address.`); },
+  paused({ file, line, snapshot }) { panels(true); show('debugger'); setState('paused', line ? `Paused at line ${line}` : 'Paused'); setMark(file, line, 'here'); drawMachine(snapshot); },
+  exit({ code, snapshot }) { setState('done', `Finished, exit code ${code | 0}`); drawMachine(snapshot); ended(); },
+  stopped({ snapshot }) { setState('done', 'Stopped'); setMark(null); drawMachine(snapshot); ended(); if (restarting) { restarting = false; run(true); } },
+  fault({ message, file, line, snapshot }) {
+    setState('failed', 'Crashed');
+    problems([line ? `${file}(${line}) : ${message}` : message]);
+    setMark(file, line, 'error');
+    drawMachine(snapshot);
+    show('code');
+    ended();
+  },
+  file: addOutput,
+  async dialog({ text, caption, style }) {
+    const buttons = BUTTONS[style & 15] ?? BUTTONS[0];
+    const value = await ask({ title: caption.trim() || 'Message', text, buttons });
+    worker.postMessage({ type: 'answer', value: value ?? buttons.at(-1)[1] });
+    ui.keys.focus({ preventScroll: true });
+  },
+};
+
+const send = keys => { if (keys.length) { worker.postMessage({ type: 'key', keys }); if (state === 'waiting') setState('running', 'Running'); } };
+
+ui.keys.addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return;
+  if ((e.ctrlKey || e.metaKey) && /^[cvxa]$/i.test(e.key) && !e.altKey) return;
+  if (state !== 'running' && state !== 'waiting') return;
+  if (e.key === 'F5' || (e.key === 'Tab' && e.shiftKey)) return;
+  const key = makeKey(e.key, (e.shiftKey ? SHIFT : 0) | (e.ctrlKey ? CTRL : 0) | (e.altKey ? ALT : 0));
+  if (!key) return;
+  e.preventDefault();
+  send([key]);
+});
+ui.keys.addEventListener('input', () => {
+  const text = ui.keys.value;
+  ui.keys.value = '';
+  send([...text.replace(/\r\n/g, '\n')].map(c => makeKey(c)).filter(Boolean));
+});
+ui.keys.addEventListener('beforeinput', e => {
+  if (e.inputType === 'deleteContentBackward') { e.preventDefault(); send([makeKey('Backspace')]); }
+  if (e.inputType === 'insertLineBreak') { e.preventDefault(); send([makeKey('Enter')]); }
+});
+ui.screen.addEventListener('click', () => { if (!String(getSelection())) ui.keys.focus({ preventScroll: true }); });
+
+ui.code.addEventListener('input', () => {
+  active().text = ui.code.value;
+  delete active().latin;
+  if (mark) mark = null;
+  drawCode();
+  clearTimeout(save.timer);
+  save.timer = setTimeout(save, 300);
+});
+ui.code.addEventListener('scroll', scrollSync);
+let escaped = false;
+ui.code.addEventListener('keydown', e => {
+  if (e.key === 'Tab' && !escaped && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); document.execCommand('insertText', false, '    '); }
+  if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+    const line = ui.code.value.slice(0, ui.code.selectionStart).split('\n').at(-1);
+    e.preventDefault();
+    document.execCommand('insertText', false, '\n' + /^[ \t]*/.exec(line)[0]);
+  }
+  escaped = e.key === 'Escape';
+});
+ui.gutter.addEventListener('click', e => {
+  const line = Number(e.target.dataset?.line);
+  if (!line) return;
+  toggleLine(active().name, line);
+});
+
+function download(name, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+const through = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+async function share() {
+  const json = JSON.stringify(project.files.map(f => [f.name, f.text, f.latin ? 1 : 0]));
+  const packed = await through(encoder.encode(json), new CompressionStream('deflate-raw'));
+  let binary = '';
+  for (const b of packed) binary += String.fromCharCode(b);
+  const url = `${location.origin}${location.pathname}#code=${btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+  try { await navigator.clipboard.writeText(url); toast('Link copied. Anyone who opens it gets a copy of this code.'); }
+  catch { await ask({ title: 'Copy this link', value: url, buttons: [['Done', null]] }); }
+}
+async function unpack(hash) {
+  const binary = atob(hash.replace(/-/g, '+').replace(/_/g, '/'));
+  const data = await through(Uint8Array.from(binary, c => c.charCodeAt(0)), new DecompressionStream('deflate-raw'));
+  return JSON.parse(new TextDecoder().decode(data)).slice(0, 40).map(([name, text, latin]) => ({ name: String(name), text: String(text), ...(latin ? { latin: true } : {}) }));
+}
+
+async function loadExample(file) {
+  const response = await fetch(`examples/${file}`);
+  if (!response.ok) return toast('That example could not be loaded.');
+  const text = (await response.text()).replace(/\r\n/g, '\n');
+  const at = project.files.findIndex(f => f.name === file);
+  if (at >= 0) { select(at); return; }
+  const lone = project.files.filter(f => /\.asm$/i.test(f.name));
+  if (lone.length && !await ask({ title: 'Open this example?', text: `It replaces the files you have open now (${project.files.map(f => f.name).join(', ')}). Download or share them first if you want to keep them.`, buttons: [['Replace my files', 'yes'], ['Cancel', null]] })) return;
+  project = { files: [{ name: file, text }], active: 0, breakpoints: [] };
+  mark = null;
+  problems([]);
+  select(0);
+}
+
+$('run').onclick = () => run();
+$('debug').onclick = () => run(true);
+$('stop').onclick = () => worker.postMessage({ type: 'stop' });
+$('resume').onclick = () => worker.postMessage({ type: 'resume' });
+for (const [id, kind] of [['step', 'into'], ['over', 'over'], ['out', 'out'], ['instruction', 'instruction']]) $(id).onclick = () => worker.postMessage({ type: 'step', kind });
+$('restart').onclick = () => { worker.postMessage({ type: 'stop' }); restarting = true; };
+$('panels').onclick = () => {
+  const on = !document.body.classList.contains('debugging');
+  panels(on);
+  show(on ? 'debugger' : 'code');
+  layout.panels = on;
+  keepLayout();
+};
+$('views').onclick = e => { if (e.target.dataset.view) show(e.target.dataset.view); };
+function closeMenus() {
+  for (const [button, menu] of [['more', 'tools'], ['file', 'file-menu']]) {
+    $(menu).classList.remove('open');
+    $(button).setAttribute('aria-expanded', false);
+  }
+}
+for (const [button, menu] of [['more', 'tools'], ['file', 'file-menu']]) {
+  $(button).onclick = () => {
+    const open = !$(menu).classList.contains('open');
+    closeMenus();
+    $(menu).classList.toggle('open', open);
+    $(button).setAttribute('aria-expanded', open);
+  };
+}
+document.addEventListener('click', e => { if (!e.target.closest('#file, #more, #examples')) closeMenus(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); });
+
+let layout = { panels: true, sizes: {} };
+try { layout = { ...layout, ...JSON.parse(localStorage.getItem('masm.layout')) }; } catch { layout.sizes = {}; }
+const keepLayout = () => { try { localStorage.setItem('masm.layout', JSON.stringify(layout)); } catch { return; } };
+function resize(divider, percent) {
+  const name = divider.dataset.size;
+  if (percent === null) { delete layout.sizes[name]; document.body.style.removeProperty(name); }
+  else {
+    layout.sizes[name] = Math.round(Math.max(12, Math.min(85, percent)) * 10) / 10;
+    document.body.style.setProperty(name, layout.sizes[name] + '%');
+  }
+}
+for (const divider of document.querySelectorAll('.divider')) {
+  const box = divider.parentElement, before = divider.previousElementSibling;
+  const sideways = () => getComputedStyle(box).flexDirection === 'row';
+  const portion = () => sideways() ? before.offsetWidth / box.clientWidth * 100 : before.offsetHeight / box.clientHeight * 100;
+  const saved = layout.sizes[divider.dataset.size];
+  if (Number.isFinite(saved)) resize(divider, saved);
+  divider.onpointerdown = e => { e.preventDefault(); divider.setPointerCapture(e.pointerId); divider.classList.add('dragging'); };
+  divider.onpointermove = e => {
+    if (!divider.hasPointerCapture(e.pointerId)) return;
+    const r = box.getBoundingClientRect();
+    resize(divider, sideways() ? (e.clientX - r.left) / r.width * 100 : (e.clientY - r.top) / r.height * 100);
+  };
+  divider.onlostpointercapture = () => { divider.classList.remove('dragging'); keepLayout(); };
+  divider.ondblclick = () => { resize(divider, null); keepLayout(); };
+  divider.onkeydown = e => {
+    const move = { ArrowLeft: -2, ArrowUp: -2, ArrowRight: 2, ArrowDown: 2 }[e.key];
+    if (!move) return;
+    e.preventDefault();
+    resize(divider, portion() + move);
+    keepLayout();
+  };
+}
+panels(layout.panels !== false);
+
+$('find').onsubmit = e => { e.preventDefault(); if ($('where').value.trim()) worker.postMessage({ type: 'memory', query: $('where').value }); };
+$('back').onclick = () => worker.postMessage({ type: 'memory', move: -128 });
+$('ahead').onclick = () => worker.postMessage({ type: 'memory', move: 128 });
+$('pad').addEventListener('pointerdown', e => { if (e.target.dataset.key) e.preventDefault(); });
+$('pad').onclick = e => { if (e.target.dataset.key && (state === 'running' || state === 'waiting')) send([makeKey(e.target.dataset.key)]); };
+$('share').onclick = share;
+$('add').onclick = add;
+$('open').onclick = () => $('picker').click();
+$('download').onclick = () => download(active().name, active().latin ? toBytes(active()) : active().text.replace(/\r?\n/g, '\r\n'));
+$('listing').onclick = () => download(active().name.replace(/\.\w+$/, '') + '.lst', listing);
+$('about').onclick = () => $('about-box').showModal();
+$('examples').onchange = e => { closeMenus(); const { value } = e.target; e.target.value = ''; if (value) loadExample(value); };
+$('picker').onchange = async e => {
+  for (const file of e.target.files) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let text, latin = false;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { text = String.fromCharCode(...bytes.subarray(0, 200000)); latin = !SOURCE.test(file.name); }
+    if (!latin && SOURCE.test(file.name)) text = text.replace(/\r\n/g, '\n');
+    const entry = { name: file.name, text, ...(latin || !SOURCE.test(file.name) ? { latin: true, text: String.fromCharCode(...bytes.subarray(0, 200000)) } : {}) };
+    const i = project.files.findIndex(f => f.name.toLowerCase() === file.name.toLowerCase());
+    if (i >= 0 && !await ask({ title: `Replace ${file.name}?`, text: 'You already have a file with this name open.', buttons: [['Replace', 'yes'], ['Skip', null]] })) continue;
+    if (i >= 0) project.files[i] = entry; else project.files.push(entry);
+    select(i >= 0 ? i : project.files.length - 1);
+  }
+  e.target.value = '';
+};
+document.addEventListener('keydown', e => {
+  const paused = state === 'paused';
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); paused ? $('resume').click() : run(); }
+  else if (e.key === 'F9') { e.preventDefault(); paused ? $('resume').click() : run(); }
+  else if (paused && e.key === 'F10') { e.preventDefault(); $('over').click(); }
+  else if (paused && e.key === 'F11') { e.preventDefault(); $(e.shiftKey ? 'out' : 'step').click(); }
+  else if (paused && e.key === 'F8') { e.preventDefault(); $('instruction').click(); }
+});
+
+const fit = () => {
+  const size = Math.max(12, Math.min(15, (ui.screen.clientWidth - 20) / 80 / $('ruler').getBoundingClientRect().width * 100));
+  ui.screen.style.setProperty('--size', `${Math.floor(size * 10) / 10}px`);
+  settled = ui.screen.scrollTop;
+  followCursor();
+};
+new ResizeObserver(fit).observe(ui.screen);
+ui.screen.addEventListener('fit', fit);
+
+async function start() {
+  let stored = null;
+  try { stored = JSON.parse(localStorage.getItem(STORE)); } catch { stored = null; }
+  if (SHARED) {
+    try { project.files = await unpack(location.hash.slice(6)); $('shared').hidden = false; }
+    catch { toast('That shared link is damaged or incomplete.'); }
+    $('mine').onclick = () => { history.replaceState(null, '', location.pathname); location.reload(); };
+  } else if (stored?.files?.length) project = { breakpoints: [], active: 0, ...stored };
+  if (!project.files.length) project.files = [{ name: 'hello.asm', text: (await (await fetch('examples/hello.asm')).text()).replace(/\r\n/g, '\n') }];
+  select(Math.min(project.active, project.files.length - 1));
+  worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  worker.onmessage = ({ data }) => events[data.type](data);
+  worker.onerror = e => events.broken({ message: e.message || 'this browser is too old' });
+  const list = await (await fetch('examples/index.json')).json();
+  $('examples').append(...list.map(([file, title]) => new Option(title, file)));
+}
+addEventListener('hashchange', () => location.reload());
+function clearBadge() {
+  const badge = document.querySelector('[id^="nl-badge"]'), box = badge?.getBoundingClientRect();
+  const space = box?.height ? Math.min(72, Math.max(0, Math.ceil(innerHeight - box.top))) : 0;
+  document.body.style.setProperty('--badge', `${space}px`);
+}
+const badgeWatch = new ResizeObserver(clearBadge);
+function findBadge() {
+  const badge = document.querySelector('[id^="nl-badge"]');
+  badgeWatch.disconnect();
+  if (badge) badgeWatch.observe(badge);
+  clearBadge();
+}
+const pageWatch = new MutationObserver(findBadge);
+for (const parent of [document.documentElement, document.body]) pageWatch.observe(parent, { childList: true });
+findBadge();
+
+document.fonts.ready.then(() => ui.screen.dispatchEvent(new Event('fit')));
+start().catch(e => events.broken({ message: e.message }));

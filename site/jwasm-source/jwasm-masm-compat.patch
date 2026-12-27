@@ -1,0 +1,16 @@
+diff --git a/src/data.c b/src/data.c
+index 205dbe4..67c992a 100644
+--- a/src/data.c
++++ b/src/data.c
+@@ -855,6 +855,11 @@ next_item:  /* <--- continue scan if a comma has been detected */
+             break;
+         }
+ 
++        /* Masm resolves a plain '$' address in a 32-bit data segment to the segment start */
++        if ( opndx.sym && opndx.sym->name_size == 1 && opndx.sym->name[0] == '$' &&
++             ModuleInfo.Ofssize == USE32 && CurrSeg && CurrSeg->e.seginfo->segtype != SEGTYPE_CODE )
++            opndx.value -= GetCurrOffset();
++
+         total++;
+         /* for STRUCT fields, don't emit anything! */
+         if ( inside_struct ) {
