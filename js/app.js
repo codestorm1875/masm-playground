@@ -1,5 +1,6 @@
 import { highlight } from './highlight.js';
 import { makeKey, SHIFT, CTRL, ALT } from './keys.js';
+import { explainByte, explainFlag, explainInstruction, explainPanel, explainRegister, explainSlot, explainWord } from './help.js';
 
 const $ = id => document.getElementById(id);
 const SHARED = location.hash.startsWith('#code=');
@@ -267,6 +268,16 @@ function el(tag, kind, text, props = {}) {
   if (text !== undefined) e.textContent = text;
   return Object.assign(e, props);
 }
+const WIDTH = { BYTE: 1, SBYTE: 1, WORD: 2, SWORD: 2, DWORD: 4, SDWORD: 4, REAL4: 4, PTR: 4, QWORD: 8, SQWORD: 8, REAL8: 8, REAL10: 10 };
+function pointsTo(address) {
+  for (const v of before?.variables ?? []) {
+    const [, type, count = 1] = /^(\w+)(?:\[(\d+)\])?$/.exec(v.type) ?? [];
+    const past = address - v.address;
+    if (past >= 0 && past < (WIDTH[type] ?? 1) * count) return v.name + (past ? ` + ${past} bytes` : '');
+  }
+  return null;
+}
+const helps = (element, card) => { element.help = card; return element; };
 const goMemory = query => { worker.postMessage({ type: 'memory', query }); if (matchMedia('(max-width: 860px)').matches) $('memory-panel').scrollIntoView({ block: 'start' }); };
 const link = (kind, text, address, title) => el('button', 'jump ' + kind, text, { title, onclick: () => goMemory(hex(address)) });
 
@@ -284,13 +295,13 @@ function drawCodeList() {
     }
     const row = el('div', 'code-row'), [, name, rest] = /^(\S+)(.*)$/.exec(c.text);
     const text = el('span', 'ins');
-    text.append(el('b', '', name));
+    text.append(helps(el('b', '', name), () => explainInstruction(name)));
     for (const part of rest.split(/(\b(?:e?(?:[abcd]x|[sd]i|[sb]p)|[abcd][lh]|st(?:\(\d\))?)\b|\b\d[\dA-F]*h?\b)/)) {
-      if (/^(e|[abcd][xlh]$|[sd]i$|[sb]p$|st)/.test(part) && part.length < 6) text.append(el('span', 't-register', part));
-      else if (/^\d/.test(part)) text.append(el('span', 't-number', part));
+      if (/^(e|[abcd][xlh]$|[sd]i$|[sb]p$|st)/.test(part) && part.length < 6) text.append(helps(el('span', 't-register', part), () => explainRegister(part.replace(/\(.*/, ''), before?.regs, pointsTo)));
+      else if (/^\d/.test(part)) text.append(helps(el('span', 't-number', part), () => explainWord(part)));
       else if (part) text.append(part);
     }
-    row.append(el('button', 'address', hex(c.address), { title: 'Pause here', onclick: () => toggleAddress(c) }), el('span', 'bytes', c.bytes.map(b => hex(b, 2)).join(' ')), text);
+    row.append(el('button', 'address', hex(c.address), { title: 'Pause here', onclick: () => toggleAddress(c) }), helps(el('span', 'bytes', c.bytes.map(b => hex(b, 2)).join(' ')), () => ({ title: 'Machine code', name: `${c.bytes.length} byte${c.bytes.length > 1 ? 's' : ''}`, body: 'What the processor actually reads. The assembler turned your instruction into these bytes.', rows: [] })), text);
     codeRows.set(c.address, row);
     out.push(row);
   }
@@ -322,22 +333,22 @@ function reveal(file, line) { show('code'); goTo(file, line, 'found'); }
 
 function drawMachine(s) {
   const was = (kind, key) => before?.[kind].find(x => (Array.isArray(x) ? x[0] : x.address) === key);
-  const pair = (name, value, title, changed, address) => {
-    const d = el('div', 'reg' + (changed ? ' changed' : ''), undefined, { title });
-    d.append(el('span', 'name', name), address === undefined ? el('b', '', value) : link('', value, address, title));
+  const pair = (name, value, changed, address) => {
+    const d = helps(el('div', 'reg' + (changed ? ' changed' : '')), () => explainRegister(name.replace(/\(.*/, ''), before?.regs, pointsTo));
+    d.append(el('span', 'name', name), address === undefined ? el('b', '', value) : link('', value, address, ''));
     return d;
   };
   $('regs').replaceChildren(
-    ...s.regs.map(([n, v]) => pair(n, hex(v), `${v} unsigned, ${v | 0} signed`, before && was('regs', n)[1] !== v, v)),
-    pair('EIP', hex(s.eip), 'The next instruction', false),
-    pair('EFL', hex(s.eflags), 'All the flags as one number', before && before.eflags !== s.eflags));
-  const full = { CF: 'Carry', ZF: 'Zero', SF: 'Sign', OF: 'Overflow', PF: 'Parity', AF: 'Auxiliary carry', DF: 'Direction' };
-  $('flags').replaceChildren(...s.flags.map(([n, v]) => el('span', 'flag' + (v ? ' set' : '') + (before && was('flags', n)[1] !== v ? ' changed' : ''), `${n} ${v}`, { title: `${full[n]} flag is ${v ? 'set' : 'clear'}` })));
-  $('fpu').replaceChildren(...s.fpu.map(([n, v]) => pair(n, v, '', before && was('fpu', n)?.[1] !== v)));
+    ...s.regs.map(([n, v]) => pair(n, hex(v), before && was('regs', n)[1] !== v, v)),
+    pair('EIP', hex(s.eip), false),
+    pair('EFL', hex(s.eflags), before && before.eflags !== s.eflags));
+  $('flags').replaceChildren(...s.flags.map(([n, v]) => helps(el('span', 'flag' + (v ? ' set' : '') + (before && was('flags', n)[1] !== v ? ' changed' : ''), `${n} ${v}`), () => explainFlag(n, v))));
+  $('fpu').replaceChildren(...s.fpu.map(([n, v]) => pair(n, v, before && was('fpu', n)?.[1] !== v)));
   $('fpu-part').hidden = !s.fpu.length;
   const table = kind => s[kind].map(v => {
     const old = was(kind, v.address), row = el('div', 'var' + (before && before.procedure === s.procedure && old && old.value !== v.value ? ' changed' : ''));
-    row.append(link('t-label', v.name, v.address, `At ${hex(v.address)}. Show in memory`), el('span', 'type', v.type), el('b', '', v.value));
+    row.append(link('t-label', v.name, v.address, ''), helps(el('span', 'type', v.type), () => explainWord(v.type.replace(/\[.*/, ''))), el('b', '', v.value));
+    helps(row, () => explainWord(v.name, { snapshot: { locals: [], variables: [v], regs: [] } }));
     return row;
   });
   $('locals').replaceChildren(...table('locals'));
@@ -346,7 +357,8 @@ function drawMachine(s) {
   $('variables').replaceChildren(...(s.variables.length ? table('variables') : [el('p', 'empty', 'This program has no named variables.')]));
   $('stack').replaceChildren(...s.stack.map(x => {
     const old = was('stack', x.address), row = el('div', 'slot' + (before && (!old || old.value !== x.value) ? ' changed' : ''));
-    row.append(el('span', 'address', hex(x.address)), link('', hex(x.value), x.value, `${x.value | 0}. Show in memory`), el('span', 'note', x.note ?? (x.value < 1e6 || x.value > 0xfff00000 ? String(x.value | 0) : '')), el('span', 'marks', x.marks.length ? '← ' + x.marks.join(', ') : ''));
+    row.append(el('span', 'address', hex(x.address)), link('', hex(x.value), x.value, ''), el('span', 'note', x.note ?? (x.value < 1e6 || x.value > 0xfff00000 ? String(x.value | 0) : '')), el('span', 'marks', x.marks.length ? '← ' + x.marks.join(', ') : ''));
+    helps(row, () => explainSlot(x, s));
     return row;
   }));
   drawMemory(s.memory);
@@ -365,7 +377,7 @@ function drawMemory({ address, bytes, label }) {
     const row = el('div', 'mem'), part = bytes.slice(i, i + width);
     row.append(el('span', 'address', hex(address + i)));
     const cells = el('span', 'cells');
-    part.forEach((b, k) => cells.append(el('i', b === null ? 'none' : (old && old[i + k] !== b ? 'changed' : b ? '' : 'zero'), b === null ? '··' : hex(b, 2))));
+    part.forEach((b, k) => cells.append(helps(el('i', b === null ? 'none' : (old && old[i + k] !== b ? 'changed' : b ? '' : 'zero'), b === null ? '··' : hex(b, 2)), () => b === null ? null : explainByte(address, bytes, i + k))));
     row.append(cells, el('span', 'ascii', part.map(b => b >= 32 && b < 127 ? String.fromCharCode(b) : '·').join('')));
     rows.push(row);
   }
@@ -564,7 +576,7 @@ for (const [button, menu] of [['more', 'tools'], ['file', 'file-menu']]) {
 document.addEventListener('click', e => { if (!e.target.closest('#file, #more, #examples')) closeMenus(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); });
 
-let layout = { panels: true, sizes: {} };
+let layout = { panels: true, hints: true, sizes: {} };
 try { layout = { ...layout, ...JSON.parse(localStorage.getItem('masm.layout')) }; } catch { layout.sizes = {}; }
 const keepLayout = () => { try { localStorage.setItem('masm.layout', JSON.stringify(layout)); } catch { return; } };
 function resize(divider, percent) {
@@ -598,6 +610,90 @@ for (const divider of document.querySelectorAll('.divider')) {
   };
 }
 panels(layout.panels !== false);
+
+const hint = $('hint');
+let hintTimer = 0, hintKey = null;
+function hideHint() {
+  clearTimeout(hintTimer);
+  hintKey = null;
+  hint.hidden = true;
+}
+function showHint(card, box) {
+  if (!card) return hideHint();
+  const top = el('p', 'hint-top');
+  top.append(el('b', '', card.title), ' ', el('span', '', card.name));
+  hint.replaceChildren(top);
+  if (card.body) hint.append(el('p', '', card.body));
+  if (card.rows.length) {
+    const list = el('dl');
+    for (const [name, value] of card.rows) list.append(name ? el('dt', '', name) : '', el('dd', name ? '' : 'wide', value));
+    hint.append(list);
+  }
+  hint.hidden = false;
+  const { offsetWidth: w, offsetHeight: h } = hint, below = box.bottom + 8 + h < innerHeight;
+  hint.style.left = `${Math.max(8, Math.min(box.left, innerWidth - w - 8))}px`;
+  hint.style.top = `${Math.max(8, below ? box.bottom + 8 : box.top - h - 8)}px`;
+}
+function hintSoon(key, card, box, delay = 350) {
+  if (key === hintKey) return;
+  const open = !hint.hidden;
+  hideHint();
+  if (layout.hints === false || key === null) return;
+  hintKey = key;
+  hintTimer = setTimeout(() => showHint(card(), box), open ? 80 : delay);
+}
+const helped = e => { let t = e.target; while (t && !t.help) t = t.parentElement; return t; };
+
+function wordAt(x, y) {
+  const r = ui.code.getBoundingClientRect(), style = getComputedStyle(ui.code), size = parseFloat(style.fontSize);
+  const pad = parseFloat(style.paddingLeft), height = parseFloat(style.lineHeight), width = $('ruler').getBoundingClientRect().width * size / 100;
+  const n = Math.floor((y - r.top - pad + ui.code.scrollTop) / height), column = Math.floor((x - r.left - pad + ui.code.scrollLeft) / width);
+  const line = active()?.text.split('\n')[n];
+  if (line === undefined || column < 0) return null;
+  const starts = [];
+  let at = 0;
+  for (const c of line) { starts.push(at); at += c === '\t' ? 4 - at % 4 : 1; }
+  const code = line.replace(/"[^"]*"?|'[^']*'?|;.*/g, m => ' '.repeat(m.length));
+  for (const m of code.matchAll(/\.?[\w@$?]+/g)) {
+    const from = starts[m.index], to = from + m[0].length;
+    if (column < from || column >= to) continue;
+    const left = r.left + pad + from * width - ui.code.scrollLeft, top = r.top + pad + n * height - ui.code.scrollTop;
+    const first = /^\s*(?:[\w@$?]+::?\s*)?(?:rep\w*\s+)?$/i.test(code.slice(0, m.index));
+    return { word: m[0], first, key: `${n}:${m.index}`, box: { left, top, bottom: top + height } };
+  }
+  return null;
+}
+
+document.addEventListener('pointerover', e => {
+  if (e.pointerType === 'touch' || e.target === ui.code) return;
+  const t = helped(e);
+  hintSoon(t ?? null, () => t.help(), t?.getBoundingClientRect());
+});
+ui.code.addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch' || e.buttons || !SOURCE.test(active()?.name ?? '')) return hideHint();
+  const at = wordAt(e.clientX, e.clientY);
+  hintSoon(at?.key ?? null, () => explainWord(at.word, { first: at.first, snapshot: before, pointsTo }), at?.box, 450);
+});
+document.addEventListener('pointerleave', hideHint);
+document.addEventListener('click', e => {
+  const t = helped(e);
+  if (e.pointerType === 'touch' && t && !e.target.closest('button')) hintSoon(t, () => t.help(), t.getBoundingClientRect(), 0);
+  else hideHint();
+});
+document.addEventListener('focusin', e => {
+  const t = helped(e);
+  if (t && e.target.matches(':focus-visible')) hintSoon(t, () => t.help(), t.getBoundingClientRect());
+});
+document.addEventListener('keydown', hideHint);
+document.addEventListener('scroll', hideHint, true);
+for (const heading of document.querySelectorAll('.panel h2')) if (explainPanel(heading.textContent)) helps(heading, () => explainPanel(heading.textContent));
+function setHints(on) {
+  layout.hints = on;
+  $('hints').textContent = on ? 'Turn off explanations' : 'Turn on explanations';
+  if (!on) hideHint();
+}
+setHints(layout.hints !== false);
+$('hints').onclick = () => { setHints(layout.hints === false); keepLayout(); };
 
 $('find').onsubmit = e => { e.preventDefault(); if ($('where').value.trim()) worker.postMessage({ type: 'memory', query: $('where').value }); };
 $('back').onclick = () => worker.postMessage({ type: 'memory', move: -128 });
