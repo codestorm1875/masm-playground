@@ -34,9 +34,9 @@ test('every instruction in the examples has an explanation', () => {
 });
 
 test('register cards show the current value and its parts', () => {
-  const rows = Object.fromEntries(explainRegister('EAX', [['EAX', 0xfffffff6]]).rows);
-  assert.equal(rows.Signed, '-10');
-  assert.equal(rows.Parts, 'AX = FFF6h, AH = FFh, AL = F6h');
+  const eax = explainRegister('EAX', [['EAX', 0xfffffff6]]);
+  assert.equal(Object.fromEntries(eax.rows).Signed, '-10');
+  assert.deepEqual(eax.parts.map(p => `${p.name} ${p.bits} ${p.value}`), ['EAX 32 FFFFFFF6h', 'AX 16 FFF6h', 'AH 8 FFh', 'AL 8 F6h']);
   assert.equal(Object.fromEntries(explainRegister('ah', [['EAX', 0x4142]]).rows).Character, "'A'");
 });
 
@@ -60,4 +60,12 @@ test('stack slots are named from the procedure frame', () => {
   machine.run(1000, () => machine.cpu.eip === stop);
   const s = inspect(machine, 0x402000);
   assert.deepEqual(s.stack.slice(0, 4).map(x => explainSlot(x, s).name), ['Local variable t', 'Saved EBP', 'Return address', 'Parameter n']);
+});
+
+test('register cards say how many bits the register has', () => {
+  const size = name => explainRegister(name).size;
+  assert.deepEqual(['eax', 'ebp', 'eip', 'ax', 'si', 'ah', 'dl', 'cs', 'st'].map(size), ['32-bit', '32-bit', '32-bit', '16-bit', '16-bit', '8-bit', '8-bit', '16-bit', '80-bit']);
+  assert.deepEqual(explainRegister('ah').parts.filter(p => p.on).map(p => p.name), ['AH']);
+  assert.equal(explainRegister('esi').parts.length, 2);
+  assert.equal(explainRegister('eip').parts, null);
 });
