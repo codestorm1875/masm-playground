@@ -10,7 +10,7 @@ Write, run and step through 32-bit MASM programs with Irvine32, entirely in the 
 
 ## Host it
 
-Upload the contents of `site/` to any static host (GitHub Pages, Netlify, Cloudflare Pages). There is no build step. This repository publishes itself to GitHub Pages on every push to `main`, after the tests pass.
+Upload the contents of `site/` to any static host (GitHub Pages, Netlify, Cloudflare Pages). There is no build step. For GitHub Pages, commit your changes and run `npm run deploy`: it runs the tests, then pushes `site/` to the `gh-pages` branch.
 
 ## How it fits together
 
