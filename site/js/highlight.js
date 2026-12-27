@@ -1,11 +1,11 @@
 const words = s => new Set(s.toLowerCase().split(/\s+/));
-const DIRECTIVES = words(`include includelib proc endp end proto invoke struct ends union macro endm local uses extern externdef extrn public
+export const DIRECTIVES = words(`include includelib proc endp end proto invoke struct ends union macro endm local uses extern externdef extrn public
   equ textequ label align byte sbyte word sword dword sdword fword qword sqword tbyte real4 real8 real10 db dw dd dq dt dup ptr offset addr
   sizeof lengthof type size length title comment option assume org segment near far flat stdcall c vararg req for forc rept repeat while
   exitm if else elseif endif ifdef ifndef ifb ifnb ifidn ifidni ifdif purge and or not xor eq ne lt gt le ge mod shl shr high low highword lowword
   typedef record this short`);
-const REGISTERS = words('eax ebx ecx edx esi edi ebp esp ax bx cx dx si di bp sp al ah bl bh cl ch dl dh cs ds es fs gs ss st');
-const LIBRARY = words(`closefile clrscr createoutputfile crlf delay dumpmem dumpregs getcommandtail getdatetime getmaxxy getmseconds gettextcolor gotoxy
+export const REGISTERS = words('eax ebx ecx edx esi edi ebp esp ax bx cx dx si di bp sp al ah bl bh cl ch dl dh cs ds es fs gs ss st');
+export const LIBRARY = words(`closefile clrscr createoutputfile crlf delay dumpmem dumpregs getcommandtail getdatetime getmaxxy getmseconds gettextcolor gotoxy
   isdigit msgbox msgboxask openinputfile parsedecimal32 parseinteger32 random32 randomrange randomize readchar readdec readfloat readfromfile readhex
   readint readkey readkeyflush readstring settextcolor showfpustack strlength str_compare str_copy str_length str_trim str_ucase waitmsg writebin
   writebinb writechar writedec writefloat writehex writehexb writeint writestackframe writestackframename writestring writetofile writewindowsmsg
