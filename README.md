@@ -71,4 +71,6 @@ The emulator was checked against a real processor with 18,000 random integer ins
 
 ## Licences and credits
 
+The playground's own code is under the [MIT License](LICENSE). JWasm and the font keep their own licences, described below.
+
 Not made by or connected to Microsoft or Kip Irvine, and contains none of their files. JWasm is covered by the Sybase Open Watcom Public License (`site/jwasm-license.html`); the change made to it and the build files are in `site/jwasm-source/` and must stay with the site. The JetBrains Mono font is under the SIL Open Font License (`site/fonts/OFL.txt`).
