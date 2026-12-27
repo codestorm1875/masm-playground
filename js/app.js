@@ -622,8 +622,19 @@ function showHint(card, box) {
   if (!card) return hideHint();
   const top = el('p', 'hint-top');
   top.append(el('b', '', card.title), ' ', el('span', '', card.name));
+  if (card.size) top.append(el('span', 'size', card.size));
   hint.replaceChildren(top);
   if (card.body) hint.append(el('p', '', card.body));
+  if (card.parts) {
+    const bits = el('div', 'bits');
+    for (const part of card.parts) {
+      const cell = el('div', part.on ? 'on' : '');
+      cell.style.gridColumn = `${(32 - part.from - part.bits) / 8 + 1} / span ${part.bits / 8}`;
+      cell.append(el('b', '', part.name), el('span', '', `${part.bits}-bit`), part.value ? el('span', '', part.value) : '');
+      bits.append(cell);
+    }
+    hint.append(bits);
+  }
   if (card.rows.length) {
     const list = el('dl');
     for (const [name, value] of card.rows) list.append(name ? el('dt', '', name) : '', el('dd', name ? '' : 'wide', value));
@@ -693,6 +704,17 @@ function setHints(on) {
   if (!on) hideHint();
 }
 setHints(layout.hints !== false);
+const theme = value => { document.documentElement.dataset.theme = value; };
+$('theme').onclick = () => {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  theme(next);
+  try { localStorage.setItem('masm.theme', next); } catch { return; }
+};
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', e => {
+  let saved = null;
+  try { saved = localStorage.getItem('masm.theme'); } catch { saved = null; }
+  if (!saved) theme(e.matches ? 'light' : 'dark');
+});
 $('hints').onclick = () => { setHints(layout.hints === false); keepLayout(); };
 
 $('find').onsubmit = e => { e.preventDefault(); if ($('where').value.trim()) worker.postMessage({ type: 'memory', query: $('where').value }); };

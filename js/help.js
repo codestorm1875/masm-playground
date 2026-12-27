@@ -33,7 +33,7 @@ ss | Stack Segment | Selects the segment the stack is in. 32-bit Windows sets it
 es | Extra Segment | Used with EDI by string instructions. In 32-bit Windows it covers the same memory as DS.
 fs | FS segment | Windows uses it to find information about the running thread, such as exception handlers.
 gs | GS segment | An extra segment that 32-bit programs rarely use.
-st | Floating-point stack | The FPU keeps numbers in a stack of 8 registers. ST(0) is the top, and new values push the others down.
+st | Floating-point stack | The FPU keeps numbers in a stack of 8 registers, 80 bits each on a real processor (64 in this playground). ST(0) is the top, and new values push the others down.
 `);
 
 const FLAGS = table(`
@@ -333,6 +333,17 @@ export function parseNumber(text) {
   return pick(/^\d[\da-f]*h$/, 16) ?? pick(/^[01]+[by]$/, 2) ?? pick(/^[0-7]+[oq]$/, 8) ?? pick(/^\d+[dt]?$/, 10);
 }
 
+function registerParts(key, parent, whole) {
+  if (!/^(E[ABCD]X|E[SD]I|E[SB]P)$/.test(parent)) return null;
+  const half = parent.slice(1), letter = half[0];
+  const parts = [[parent, 32, 0], [half, 16, 0]];
+  if (half.endsWith('X')) parts.push([letter + 'H', 8, 8], [letter + 'L', 8, 0]);
+  return parts.map(([name, bits, from]) => ({
+    name, bits, from, on: name.toLowerCase() === key,
+    value: whole === undefined ? null : hex(bits === 32 ? whole : whole >>> from & (2 ** bits - 1), bits / 4),
+  }));
+}
+
 export function explainRegister(name, regs, pointsTo) {
   const key = name.toLowerCase(), known = REGISTERS.get(key);
   if (!known) return null;
@@ -342,14 +353,15 @@ export function explainRegister(name, regs, pointsTo) {
   if (whole !== undefined && key !== 'efl') {
     const bits = key.length === 3 ? 32 : /[lh]$/.test(key) ? 8 : 16;
     const value = bits === 32 ? whole : bits === 16 ? whole & 0xffff : key[1] === 'h' ? whole >> 8 & 255 : whole & 255;
-    rows.push(['Hex', hex(value, bits / 4)], ['Unsigned', String(value >>> 0)]);
+    if (key === 'eip') rows.push(['Hex', hex(value)]);
+    rows.push(['Unsigned', String(value >>> 0)]);
     if (signed(value, bits) < 0) rows.push(['Signed', String(signed(value, bits))]);
     if (bits === 8 && character(value)) rows.push(['Character', character(value)]);
     const place = bits === 32 && pointsTo?.(value);
     if (place) rows.push(['Points to', place]);
-    if (/^e[abcd]x$/.test(key)) rows.push(['Parts', `${key.slice(1).toUpperCase()} = ${hex(value & 0xffff, 4)}, ${key[1].toUpperCase()}H = ${hex(value >> 8 & 255, 2)}, ${key[1].toUpperCase()}L = ${hex(value & 255, 2)}`]);
   }
-  return card(key === 'efl' ? 'EFLAGS' : key.toUpperCase(), ...known.slice(0, 2), ...rows);
+  const size = key === 'st' ? '80-bit' : /^[cdsefg]s$/.test(key) ? '16-bit' : key.length === 3 ? '32-bit' : /[lh]$/.test(key) ? '8-bit' : '16-bit';
+  return { ...card(key === 'efl' ? 'EFLAGS' : key.toUpperCase(), ...known.slice(0, 2), ...rows), size, parts: registerParts(key, parent, whole) };
 }
 
 export function explainFlag(name, value) {
