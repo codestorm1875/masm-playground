@@ -71,6 +71,8 @@ h1 span { font-weight: 400; color: var(--soft); }
 #tools button, #tools select { background: none; border-color: transparent; padding: 4px 9px; }
 #tools :is(button, select):hover:not(:disabled) { background: var(--raised); border-color: transparent; }
 #tools select { width: 108px; } #tools option { background: var(--panel); }
+#star { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 9px; border-radius: 6px; color: var(--ink); text-decoration: none; white-space: nowrap; }
+#star svg { width: 18px; height: 18px; } #star:hover { background: var(--raised); }
 .menu { position: relative; } #file { display: flex; align-items: center; gap: 4px; }
 #file-menu { display: none; position: absolute; right: 0; top: calc(100% + 4px); z-index: 4; flex-direction: column; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 5px; box-shadow: 0 10px 28px rgb(0 0 0 / .35); }
 #file-menu.open { display: flex; } #file-menu button { text-align: left; color: var(--ink); }
@@ -206,11 +208,11 @@ a { color: var(--accent); }
     #tools button, #tools select { padding: 4px 7px; }
     #controls { gap: 7px 8px; padding: 8px 10px; }
     .group:has(#over) { width: 100%; } .group:has(#over) button { flex: 1 1 auto; padding: 4px 6px; }
-    #restart span, #stop span { display: none; }
+    #restart span, #stop span, #star span { display: none; } #star { padding: 4px 6px; }
     #edit { margin-bottom: 29px; }
     #status { position: absolute; left: 0; right: 0; bottom: 0; height: 29px; padding: 0 12px; background: var(--bar); border-top: 1px solid var(--rule); }
   }
-  @container (max-width: 420px) { h1 { font-size: 0; gap: 0; } header { gap: 4px; } #tools button, #tools select { padding: 4px; } #tools select { width: 92px; } #controls { gap: 7px 5px; } #debug svg, #resume svg, .group:has(#over) svg { display: none; } .group button { padding: 4px 8px; } .group:has(#over) button { padding: 4px 3px; font-size: 13px; } }
+  @container (max-width: 420px) { h1 { font-size: 0; gap: 0; } header { gap: 4px; } #tools button, #tools select { padding: 4px; } #tools select { width: 98px; } #star { padding: 4px 3px; } header { padding: 6px; } #controls { gap: 7px 5px; } #debug svg, #resume svg, .group:has(#over) svg { display: none; } .group button { padding: 4px 8px; } .group:has(#over) button { padding: 4px 3px; font-size: 13px; } }
 }
 
 @media (max-width: 860px) {
@@ -235,6 +237,7 @@ a { color: var(--accent); }
   #more { display: block; }
   #tools { display: none; position: absolute; right: 10px; top: 100%; margin: 0; width: 230px; flex-direction: column; align-items: stretch; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 6px; box-shadow: 0 10px 30px rgb(0 0 0 / .4); }
   #tools.open { display: flex; } #tools select { width: auto; } #tools button { text-align: left; }
+  #star { min-height: 42px; }
   #file { display: none; } #file-menu { display: flex; position: static; border: 0; padding: 0; box-shadow: none; }
   #panels { display: none; }
   #controls { position: fixed; left: 0; right: 0; bottom: var(--badge, 0px); flex-wrap: nowrap; gap: 8px; overflow-x: auto; padding: 7px 10px calc(7px + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--rule); z-index: 2; }
