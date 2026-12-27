@@ -1,5 +1,4 @@
 import { hex, READ } from './cpu.js';
-import { HOOK_BASE } from './linker.js';
 
 const NAMES = ['EAX', 'EBX', 'ECX', 'EDX', 'ESI', 'EDI', 'EBP', 'ESP'], ORDER = [0, 3, 1, 2, 6, 7, 5, 4];
 const readable = (cpu, a, n) => cpu.perm[a >>> 12] & READ && cpu.perm[(a + n - 1) >>> 12] & READ;
@@ -63,7 +62,7 @@ export function inspect(machine, memoryAt) {
   const stack = [];
   for (let a = esp; a < esp + 128 && a < stackTop && readable(c, a, 4); a += 4) {
     const value = c.view.getUint32(a, true);
-    stack.push({ address: a, value, note: value >= HOOK_BASE ? 'back to Windows' : value >= 0x401000 ? labelFor(program, value) : null, marks: [a === esp && 'ESP', a === c.r[5] && 'EBP'].filter(Boolean) });
+    stack.push({ address: a, value, note: value === 0x7ffffff0 ? 'back to Windows' : value >= 0x401000 ? labelFor(program, value) : null, marks: [a === esp && 'ESP', a === c.r[5] && 'EBP'].filter(Boolean) });
   }
   const fpu = [];
   for (let i = 0; i < 8; i++) if (!c.fpu.empty(i)) fpu.push([`ST(${i})`, String(c.fpu.st[c.fpu.slot(i)])]);

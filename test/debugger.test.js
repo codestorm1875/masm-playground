@@ -125,3 +125,10 @@ END main
   assert.equal(machine.locate().line, 10);
   assert.deepEqual(path(machine, ['out']), [5]);
 });
+
+test('only the real return address is described as going back to Windows', () => {
+  const machine = load();
+  assert.equal(inspect(machine, 0).stack[0].note, 'back to Windows');
+  machine.cpu.view.setInt32(machine.cpu.r[4], -10, true);
+  assert.equal(inspect(machine, 0).stack[0].note, null);
+});

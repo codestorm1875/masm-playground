@@ -155,7 +155,7 @@ h1 span { font-weight: 400; color: var(--soft); }
 .flag.set { color: var(--ink); border-color: var(--register); }
 .changed, .changed b, .changed .jump { color: var(--changed); }
 .flag.changed { border-color: var(--changed); }
-.var { display: grid; grid-template-columns: minmax(8ch, auto) minmax(9ch, auto) minmax(0, 1fr); gap: 0 1.5ch; padding: 0 10px; }
+.var { display: grid; align-items: start; grid-template-columns: minmax(8ch, auto) minmax(9ch, auto) minmax(0, 1fr); gap: 0 1.5ch; padding: 0 10px; }
 #variables, #locals { padding: 6px 0; }
 .var .type { color: var(--directive); } .var b { overflow-wrap: anywhere; }
 .slot, .mem { display: flex; gap: 1.6ch; padding: 0 10px; white-space: pre; width: max-content; }
