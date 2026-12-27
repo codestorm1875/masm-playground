@@ -5,6 +5,6 @@
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
     "start": "python3 -m http.server 8000 --directory site",
-    "deploy": "npm test && git subtree push --prefix site origin gh-pages"
+    "deploy": "npm test && tools/deploy.sh"
   }
 }
