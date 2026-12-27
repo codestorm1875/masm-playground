@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>MASM Playground</title>
+<meta name="description" content="Write, run and step through 32-bit MASM programs with Irvine32 in your browser.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23175e54'/><path d='M8 22V10l8 8 8-8v12' fill='none' stroke='white' stroke-width='3'/></svg>">
+<link rel="preload" href="fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body data-state="loading" data-view="code">
+<div id="side">
+<header>
+  <h1><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 25V7l11 11L27 7v18"/></svg>MASM <span>Playground</span></h1>
+  <span id="status" role="status">Loading…</span>
+  <button id="more" aria-expanded="false" aria-controls="tools">Menu</button>
+  <div id="tools">
+    <select id="examples" aria-label="Open an example"><option value="">Examples</option></select>
+    <button id="share">Share</button>
+    <div class="menu">
+      <button id="file" aria-expanded="false" aria-controls="file-menu">File<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
+      <div id="file-menu">
+        <button id="open">Open from device</button>
+        <button id="download">Download this file</button>
+        <button id="listing" disabled>Download listing</button>
+        <button id="panels" aria-pressed="false">Show debugger panels</button>
+      </div>
+    </div>
+    <button id="about">Help</button>
+  </div>
+</header>
+<div id="controls" role="toolbar" aria-label="Run and debug">
+  <div class="group"><button id="run" class="primary" disabled title="Run (Ctrl+Enter or F9)"><svg viewBox="0 0 16 16" aria-hidden="true" class="solid"><path d="M4 2.5v11l9.5-5.5z"/></svg><span>Run</span></button><button id="debug" disabled title="Pause before the first line"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6.5a3 3 0 0 1 6 0v3a3 3 0 0 1-6 0zM8 6v6.5M5 8H2M14 8h-3M5.3 5.2 3 3.5M10.7 5.2 13 3.5M5.3 10.8 3 12.8M10.7 10.8 13 12.8"/></svg><span>Debug</span></button></div>
+  <div class="group"><button id="resume" disabled title="Run to the next breakpoint (F9)"><svg viewBox="0 0 16 16" aria-hidden="true" class="solid"><path d="M2.5 2.5h2v11h-2zM6.5 2.5v11l8-5.5z"/></svg><span>Continue</span></button></div>
+  <div class="group"><button id="restart" aria-label="Restart" disabled title="Start debugging again from the first line"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.6-3.7M13.5 1.8v3.4h-3.4"/></svg><span>Restart</span></button><button id="stop" aria-label="Stop" disabled title="Stop the program"><svg viewBox="0 0 16 16" aria-hidden="true" class="solid"><path d="M3.5 3.5h9v9h-9z"/></svg><span>Stop</span></button></div>
+  <div class="group"><button id="over" disabled title="Finish this line, including anything it calls (F10)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8.5a6 5.5 0 0 1 11-2M13.5 2.5v4.2H9.3M8 12.5h.01"/></svg><span>Next line</span></button><button id="step" disabled title="Go inside your own procedures (F11)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v7.5M4.8 6 8 9.2 11.2 6M8 13h.01"/></svg><span>Step into</span></button><button id="out" disabled title="Run until this procedure returns (Shift+F11)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 9.5V2M4.8 5 8 1.8 11.2 5M8 13h.01"/></svg><span>Step out</span></button><button id="instruction" disabled title="Run one machine instruction (F8)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3v10M6 8h7M10 4.8 13.2 8 10 11.2"/></svg><span>Instruction</span></button></div>
+</div>
+<p id="shared" hidden>You opened someone's shared code. Your own work is safe. <button id="mine">Back to my code</button></p>
+<nav id="views" aria-label="View">
+  <button data-view="code" aria-pressed="true">Code</button>
+  <button data-view="console" aria-pressed="false">Console</button>
+  <button data-view="debugger" aria-pressed="false">Debugger</button>
+</nav>
+  <section id="edit" aria-label="Code">
+    <div class="tabbar"><div id="tabs"></div><button id="add" title="Add a file" aria-label="New file">+</button></div>
+    <div class="editor">
+      <div class="numbers"><div id="gutter"></div></div>
+      <div class="surface">
+        <div id="band" hidden></div>
+        <pre id="paint" aria-hidden="true"></pre>
+        <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" wrap="off" aria-label="Code editor"></textarea>
+      </div>
+    </div>
+    <div id="problems" role="alert" hidden><ul id="problem-list"></ul></div>
+  </section>
+</div>
+<div class="divider" role="separator" tabindex="0" data-size="--side" aria-label="Resize the code column"></div>
+<main>
+<div id="mid">
+  <section id="machine-code" class="panel debug" aria-label="Disassembly">
+    <h2>Disassembly</h2>
+    <div class="scroll"><p class="empty">Press Debug to see the machine code for each line.</p><div id="listing-rows"></div></div>
+  </section>
+<div class="divider" role="separator" tabindex="0" data-size="--top" aria-label="Resize the disassembly and console"></div>
+  <section id="output" class="panel" aria-label="Console">
+    <h2>Console</h2>
+    <div id="screen"><textarea id="keys" rows="1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Program console. Type input here"></textarea></div>
+    <div id="pad" aria-label="Extra keys"><button data-key="Escape">Esc</button><button data-key="ArrowLeft" aria-label="Left">←</button><button data-key="ArrowUp" aria-label="Up">↑</button><button data-key="ArrowDown" aria-label="Down">↓</button><button data-key="ArrowRight" aria-label="Right">→</button><button data-key="Enter">Enter</button></div>
+  </section>
+</div>
+<div class="divider" role="separator" tabindex="0" data-size="--mid" aria-label="Resize the disassembly column"></div>
+<div id="right">
+  <section id="state" class="panel debug" aria-label="Registers and variables">
+    <h2>Registers</h2><div id="regs"><p class="empty">Values appear here when the program pauses.</p></div>
+    <div id="flags"></div>
+    <div id="fpu-part" hidden><h2>FPU stack</h2><div id="fpu"></div></div>
+    <div id="locals-part" hidden><h2 id="locals-title">Locals</h2><div id="locals"></div></div>
+    <h2>Variables</h2><div id="variables"><p class="empty">Your data, with its types and values.</p></div>
+  </section>
+<div class="divider" role="separator" tabindex="0" data-size="--state" aria-label="Resize the registers"></div>
+<div id="raw">
+  <section id="stack-panel" class="panel debug" aria-label="Stack">
+    <h2>Stack</h2><div class="scroll" id="stack"><p class="empty">The stack, starting at ESP.</p></div>
+  </section>
+<div class="divider" role="separator" tabindex="0" data-size="--stack" aria-label="Resize the stack and memory"></div>
+  <section id="memory-panel" class="panel debug" aria-label="Memory">
+    <div class="bar"><h2>Memory</h2><form id="find"><input id="where" aria-label="Go to a variable, register or address" placeholder="Variable, ESI or 402000h" autocomplete="off" autocapitalize="off" spellcheck="false"><button>Go</button></form><button id="back" aria-label="Earlier memory">↑</button><button id="ahead" aria-label="Later memory">↓</button></div>
+    <div class="scroll" id="memory"><p class="empty">Bytes in hex and as text.</p></div>
+  </section>
+</div>
+</div>
+</main>
+<span id="ruler" aria-hidden="true">0</span>
+<input type="file" id="picker" multiple hidden>
+<div id="toast" role="status"></div>
+<dialog id="ask"><form method="dialog"><h2 id="ask-title"></h2><p id="ask-text"></p><input id="ask-input" aria-labelledby="ask-title"><div id="ask-buttons"></div></form></dialog>
+<dialog id="about-box">
+  <h2>How this works</h2>
+  <p>Write 32-bit MASM code and press Run. It assembles and runs on your own device. Nothing you type is uploaded.</p>
+  <ul>
+    <li><b>Input:</b> click the black console and type.</li>
+    <li><b>Debugging:</b> press Debug, then move a line or one instruction at a time. Anything that just changed is highlighted. Click a variable, register or stack value to see it in memory.</li>
+    <li><b>Breakpoints:</b> click a line number, or an address in the disassembly, to pause there.</li>
+    <li><b>Layout:</b> drag the lines between panels to resize them. Double-click a line to reset it.</li>
+    <li><b>Files:</b> files your program creates show up as tabs. Your work is saved in this browser only, so download anything important.</li>
+    <li><b>Leaving the editor by keyboard:</b> press Esc, then Tab.</li>
+  </ul>
+  <p><label>Command line for your program <input id="args" autocomplete="off"></label></p>
+  <h3>What it can't do</h3>
+  <p>16-bit DOS programs (INT 21h, Irvine16), 64-bit programs, graphical windows, and MMX or SSE instructions. Floating point uses 64-bit precision.</p>
+  <h3>Credits</h3>
+  <p>Not made by or connected to Microsoft or Kip Irvine. The assembler is <a href="https://github.com/Baron-von-Riedesel/JWasm">JWasm</a>, which accepts MASM syntax (<a href="jwasm-license.html">licence</a>, <a href="jwasm-source/jwasm-masm-compat.patch">our change to it</a>). Error wording can differ slightly from Microsoft's. The code font is <a href="fonts/OFL.txt">JetBrains Mono</a>.</p>
+  <form method="dialog"><button class="primary">Close</button></form>
+</dialog>
+</body>
+</html>
