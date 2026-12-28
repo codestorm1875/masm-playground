@@ -5,7 +5,11 @@ IFNDEF SMALLWIN_INCLUDED
 SMALLWIN_INCLUDED = 1
 
 .686P
+IFNDEF @Model
 .MODEL flat, stdcall
+ELSEIF (@Model NE 7) OR ((@Interface AND 7) NE 3)
+.MODEL flat, stdcall
+ENDIF
 .STACK 4096
 
 DO_NOT_SHARE                    = 0
