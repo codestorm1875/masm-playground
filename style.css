@@ -294,15 +294,15 @@ a { color: var(--accent); }
 
 @media (min-width: 861px) {
   #side { container-type: inline-size; position: relative; z-index: 4; }
-  @container (max-width: 660px) {
+  #side .place { margin-bottom: 29px; }
+  body:not(.bar-only) #status { position: absolute; left: 0; right: 0; bottom: 0; height: 29px; padding: 0 12px; background: var(--bar); border-top: 1px solid var(--rule); }
+  @container (max-width: 720px) {
     h1 span { display: none; }
     header { padding: 6px 10px; flex-wrap: nowrap; }
     #tools button, #tools select { padding: 4px 7px; }
     #controls { gap: 7px 8px; padding: 8px 10px; }
     .group:has(#over) { width: 100%; } .group:has(#over) button { flex: 1 1 auto; padding: 4px 6px; }
     #restart span, #stop span { display: none; } #star { padding: 4px 7px; } #tools { gap: 5px; } #tools select { padding-right: 22px; width: 96px; background-position: right 5px center; }
-    #side .place { margin-bottom: 29px; }
-    #status { position: absolute; left: 0; right: 0; bottom: 0; height: 29px; padding: 0 12px; background: var(--bar); border-top: 1px solid var(--rule); }
   }
   @container (max-width: 560px) { #star span { display: none; } }
   @container (max-width: 500px) { h1 { font-size: 0; gap: 0; } #tools :is(#theme, #view) { padding: 4px 7px; } }
