@@ -14,7 +14,8 @@ Write, run and debug 32-bit MASM programs with Irvine32, entirely in your browse
 - **Teaches as you go.** Rest the mouse on a register, flag, instruction, directive, Irvine procedure, stack value or byte to see what it is and what it holds right now. It works in your code as well as in the panels.
 - **Explains mistakes.** Assembler errors and crashes point to the line that caused them.
 - **Shares by link.** The Share button packs your code into the link itself. There is no server and nothing you type is uploaded.
-- **Works on phones,** in light or dark.
+- **Has ten themes.** Two of its own plus VS Code Dark, One Dark, Dracula, Monokai, Nord, Tokyo Night, GitHub Light and Solarized Light.
+- **Works on phones.**
 
 ![Hovering over EAX explains the register and shows its value split into its 32-bit, 16-bit and 8-bit parts](docs/explain.png)
 

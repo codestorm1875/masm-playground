@@ -36,7 +36,7 @@
       </div>
     </div>
     <button id="about">Help</button>
-    <button id="theme" title="Switch between light and dark" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.2 1.2M11.8 11.8 13 13M3 13l1.2-1.2M11.8 4.2 13 3"/></svg><svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.8A6 6 0 0 1 6.2 2.5a6 6 0 1 0 7.3 7.3z"/></svg><span>Light or dark</span></button>
+    <button id="theme" title="Choose a colour theme" aria-label="Choose a colour theme"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8a6.2 6.2 0 1 0 0 12.4c1.2 0 1.6-.9 1.2-1.8-.5-1.1.1-2.2 1.4-2.2h1.5c1.3 0 2.1-.9 2.1-2.2C14.2 4.5 11.4 1.8 8 1.8zM4.7 8.3h.01M6 5.2h.01M9.7 4.9h.01"/></svg><span>Theme</span></button>
     <a id="star" href="https://github.com/codestorm1875/masm-playground" target="_blank" rel="noopener" title="Star this project on GitHub" aria-label="Star on GitHub"><svg class="solid" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span>Star</span></a>
   </div>
 </header>
@@ -106,6 +106,21 @@
 <div id="hint" role="tooltip" hidden></div>
 <div id="toast" role="status"></div>
 <dialog id="ask"><form method="dialog"><h2 id="ask-title"></h2><p id="ask-text"></p><input id="ask-input" aria-labelledby="ask-title"><div id="ask-buttons"></div></form></dialog>
+<dialog id="theme-box" aria-labelledby="theme-title">
+  <h2 id="theme-title">Colour theme</h2>
+  <div id="theme-list">
+    <button value="dark"><span class="swatch" data-theme="dark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Playground Dark</button>
+    <button value="light"><span class="swatch" data-theme="light" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Playground Light</button>
+    <button value="vscode"><span class="swatch" data-theme="vscode" aria-hidden="true"><i></i><i></i><i></i><i></i></span>VS Code Dark</button>
+    <button value="one-dark"><span class="swatch" data-theme="one-dark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>One Dark</button>
+    <button value="dracula"><span class="swatch" data-theme="dracula" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Dracula</button>
+    <button value="monokai"><span class="swatch" data-theme="monokai" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Monokai</button>
+    <button value="nord"><span class="swatch" data-theme="nord" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Nord</button>
+    <button value="tokyo-night"><span class="swatch" data-theme="tokyo-night" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Tokyo Night</button>
+    <button value="github-light"><span class="swatch" data-theme="github-light" aria-hidden="true"><i></i><i></i><i></i><i></i></span>GitHub Light</button>
+    <button value="solarized-light"><span class="swatch" data-theme="solarized-light" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Solarized Light</button>
+  </div>
+</dialog>
 <dialog id="about-box">
   <h2>How this works</h2>
   <p>Write 32-bit MASM code and press Run. It assembles and runs on your own device. Nothing you type is uploaded.</p>
@@ -115,6 +130,7 @@
     <li><b>Debugging:</b> press Debug, then move a line or one instruction at a time. Anything that just changed is highlighted. Click a variable, register or stack value to see it in memory.</li>
     <li><b>Breakpoints:</b> click a line number, or an address in the disassembly, to pause there.</li>
     <li><b>Layout:</b> drag the lines between panels to resize them. Double-click a line to reset it.</li>
+    <li><b>Themes:</b> press the palette button. The up and down arrows preview a theme, Enter keeps it and Esc goes back.</li>
     <li><b>Files:</b> files your program creates show up as tabs. Your work is saved in this browser only, so download anything important.</li>
     <li><b>Leaving the editor by keyboard:</b> press Esc, then Tab.</li>
   </ul>
