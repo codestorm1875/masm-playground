@@ -234,13 +234,18 @@ h1 span { font-weight: 400; color: var(--soft); }
 .bar input { width: 100%; max-width: 24ch; min-width: 0; height: 23px; background: none; border: 1px solid color-mix(in srgb, var(--faint) 65%, transparent); border-radius: 0; padding: 0 8px; font-size: 13px; } .bar input::placeholder { color: var(--faint); opacity: 1; }
 #ruler { position: absolute; visibility: hidden; font: 100px var(--mono); }
 
-dialog { border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); color: var(--ink); padding: 20px 22px; width: min(560px, calc(100vw - 28px)); max-height: 88vh; overflow: auto; font-size: 15px; }
+dialog { border: 1px solid var(--faint); border-radius: 0; background: var(--panel); color: var(--ink); padding: 20px 22px; width: min(560px, calc(100vw - 28px)); max-height: 88vh; max-height: 88dvh; overflow: auto; font-size: 15px; }
+dialog button { border-color: color-mix(in srgb, var(--faint) 65%, transparent); border-radius: 0; } dialog button:not(.primary) { background: none; color: var(--soft); } dialog button:not(.primary):hover { background: var(--raised); border-color: var(--soft); color: var(--ink); }
+dialog h2:focus { outline: none; }
 dialog::backdrop { background: rgb(0 0 0 / .55); }
 dialog h2 { font-size: 18px; margin: 0 0 8px; } dialog h3 { font-size: 15px; margin: 16px 0 4px; }
 dialog p { margin: 0 0 12px; overflow-wrap: anywhere; } #ask-text { white-space: pre-wrap; }
-dialog input { background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 9px; max-width: 100%; }
+dialog input { background: var(--bg); border: 1px solid var(--faint); border-radius: 0; padding: 6px 9px; max-width: 100%; }
 #ask { width: min(420px, calc(100vw - 28px)); } #ask-input { width: 100%; margin-bottom: 14px; }
 #ask-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+#about-box { padding-bottom: 0; } #about-box ul { margin: 0 0 14px; padding-left: 20px; } #about-box li { margin-bottom: 4px; }
+#about-box label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } #args { flex: 1 1 200px; min-width: 0; }
+#about-box form { position: sticky; bottom: 0; margin: 0 -22px; padding: 12px 22px; background: var(--panel); border-top: 1px solid var(--rule); }
 #theme-box { position: fixed; inset: var(--top) auto auto var(--left); width: 280px; max-height: calc(100dvh - var(--top) - 8px); margin: 0; padding: 5px; border-color: var(--faint); border-radius: 0; box-shadow: 0 10px 28px rgb(0 0 0 / .35); font-size: 14px; }
 #theme-box::backdrop { background: none; }
 #theme-list { display: grid; gap: 5px; }
@@ -250,7 +255,7 @@ dialog input { background: var(--bg); border: 1px solid var(--rule); border-radi
 .swatch { display: flex; gap: 4px; padding: 6px; background: var(--bg); border: 1px solid var(--rule); }
 .swatch i { width: 9px; height: 9px; border-radius: 50%; background: var(--directive); } .swatch i:nth-child(2) { background: var(--string); } .swatch i:nth-child(3) { background: var(--register); } .swatch i:nth-child(4) { background: var(--label); }
 a { color: var(--accent); }
-#hint { position: fixed; z-index: 6; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 10px 13px; background: var(--raised); border: 1px solid var(--faint); border-radius: 5px; box-shadow: 0 8px 26px rgb(0 0 0 / .35); font: 13.5px/1.45 system-ui, sans-serif; pointer-events: none; }
+#hint { position: fixed; z-index: 6; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 10px 13px; background: var(--raised); border: 1px solid var(--faint); border-radius: 0; box-shadow: 0 8px 26px rgb(0 0 0 / .35); font: 13.5px/1.45 system-ui, sans-serif; pointer-events: none; }
 #hint p { margin: 0; } #hint .hint-top b { font: 700 14px var(--mono); color: var(--accent); margin-right: 4px; } #hint .hint-top + p { margin-top: 5px; }
 #hint .size { margin-left: 6px; padding: 1px 6px; border: 1px solid var(--faint); color: var(--soft); font-size: 12px; white-space: nowrap; }
 #hint .bits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin-top: 9px; min-width: 270px; font: 12px/1.35 var(--mono); text-align: center; }
@@ -259,7 +264,7 @@ a { color: var(--accent); }
 #hint dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 8px 0 0; padding-top: 7px; border-top: 1px solid var(--rule); }
 #hint dt { color: var(--soft); } #hint dd { margin: 0; overflow-wrap: anywhere; font: 12.5px/1.55 var(--mono); } #hint dd.wide { grid-column: 1 / -1; font: inherit; color: var(--soft); }
 .panel h2, .flag, .reg .name, .cells i, .bytes, .ins b, .var .type { cursor: help; }
-#toast { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 15px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .15s; width: max-content; max-width: calc(100vw - 28px); z-index: 5; }
+#toast { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 15px; border-radius: 0; opacity: 0; pointer-events: none; transition: opacity .15s; width: max-content; max-width: calc(100vw - 28px); z-index: 5; }
 #toast.show { opacity: 1; }
 .f0{color:#0c0c0c}.f1{color:#3b78ff}.f2{color:#13a10e}.f3{color:#3a96dd}.f4{color:#e0364a}.f5{color:#b04fc4}.f6{color:#c19c00}.f7{color:#ccc}
 .f8{color:#767676}.f9{color:#6b9bff}.f10{color:#16c60c}.f11{color:#61d6d6}.f12{color:#ff6b78}.f13{color:#e05ae0}.f14{color:#f9f1a5}.f15{color:#f2f2f2}
@@ -328,6 +333,12 @@ a { color: var(--accent); }
   #views button { flex: 1; background: none; border: 0; border-radius: 0; color: var(--soft); }
   #views [aria-pressed=true] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -3px var(--accent); }
   .editor, #where, dialog input { font-size: 16px; }
+  #ask, #about-box { width: calc(100vw - 24px); max-width: none; padding: 16px; font-size: 14px; } #about-box { padding-bottom: 0; }
+  dialog h2 { font-size: 17px; } dialog input { min-height: 42px; }
+  #ask-buttons button { flex: 1; }
+  #about-box ul { list-style: none; padding: 0; } #about-box li { margin-bottom: 8px; }
+  #args { flex-basis: 100%; }
+  #about-box form { margin: 0 -16px; padding: 10px 16px; } #about-box form button { width: 100%; }
   .numbers { width: 42px; }
   .code-row, .slot, .code-source { line-height: 2.1; }
   .bar { padding: 5px 8px 5px 0; } .bar button { height: 38px; min-width: 38px; } .bar input { height: 38px; }
