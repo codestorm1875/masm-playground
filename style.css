@@ -1,20 +1,78 @@
 @font-face { font-family: "JetBrains Mono"; src: url(fonts/JetBrainsMono-Regular.woff2) format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "JetBrains Mono"; src: url(fonts/JetBrainsMono-Bold.woff2) format("woff2"); font-weight: 700; font-display: swap; }
 :root {
+  --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --line: 22px; --pad: 10px;
+}
+:root, [data-theme=dark] {
   color-scheme: dark;
   --bg: #0f1218; --bar: #1b1e27; --panel: #272b37; --raised: #343b47; --ink: #e6e9f0; --soft: #a3abbd; --faint: #7b849a; --rule: #424859;
   --accent: #7cc4ec; --on-accent: #0c2431; --focus: #a9daf4; --screen: #0b0d12;
   --error: #ff8f80; --error-bg: #46221f; --here: #4d4420; --changed: #ffd866; --found: #22384f;
   --comment: #7f8899; --string: #a8d08d; --number: #7cc7ff; --directive: #ff8a7a; --register: #ffb86b; --library: #6fd6c4; --label: #c9a6ff; --regname: #6cb8f5;
-  --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
-  --line: 22px; --pad: 10px;
 }
-:root[data-theme=light] {
+[data-theme=light] {
   color-scheme: light;
   --bg: #ffffff; --bar: #e8ebf0; --panel: #f5f6f9; --raised: #ffffff; --ink: #1a202b; --soft: #515c6d; --faint: #667183; --rule: #c6ccd6;
   --accent: #0b6a99; --on-accent: #ffffff; --focus: #0b6a99; --screen: #0b0d12;
   --error: #a82a1c; --error-bg: #fce5e1; --here: #ffeeb5; --changed: #8a5a00; --found: #d9e9fb;
   --comment: #667183; --string: #3d6b1c; --number: #0b5cad; --directive: #b03325; --register: #974800; --library: #0c6b62; --label: #6b3fb8; --regname: #0b5cad;
+}
+[data-theme=vscode] {
+  color-scheme: dark;
+  --bg: #1f1f1f; --bar: #181818; --panel: #252526; --raised: #37373d; --ink: #d4d4d4; --soft: #a8a8a8; --faint: #868686; --rule: #3f3f46;
+  --accent: #4daafc; --on-accent: #08233a; --focus: #4daafc; --screen: #0c0c0c;
+  --error: #f88070; --error-bg: #4b1f1c; --here: #4b4618; --changed: #ffd54a; --found: #264f78;
+  --comment: #6fa35b; --string: #ce9178; --number: #b5cea8; --directive: #c586c0; --register: #9cdcfe; --library: #4ec9b0; --label: #dcdcaa; --regname: #9cdcfe;
+}
+[data-theme=one-dark] {
+  color-scheme: dark;
+  --bg: #282c34; --bar: #21252b; --panel: #2c313a; --raised: #3e4451; --ink: #d7dae0; --soft: #abb2bf; --faint: #868d9b; --rule: #454b57;
+  --accent: #61afef; --on-accent: #10263a; --focus: #74b9f2; --screen: #16181d;
+  --error: #ef8a92; --error-bg: #4d2b31; --here: #4a4430; --changed: #e5c07b; --found: #2f4b6b;
+  --comment: #8c94a3; --string: #98c379; --number: #d9a272; --directive: #cf8ae3; --register: #ef8a92; --library: #56b6c2; --label: #61afef; --regname: #e5c07b;
+}
+[data-theme=dracula] {
+  color-scheme: dark;
+  --bg: #282a36; --bar: #21222c; --panel: #2f3241; --raised: #44475a; --ink: #f8f8f2; --soft: #c0c4d8; --faint: #8e96b8; --rule: #4d5066;
+  --accent: #bd93f9; --on-accent: #22143a; --focus: #d0b0ff; --screen: #191a21;
+  --error: #ff8080; --error-bg: #552c38; --here: #4f4a35; --changed: #f1fa8c; --found: #3f4a70;
+  --comment: #8f9bc8; --string: #f1fa8c; --number: #c9a5fb; --directive: #ff86cb; --register: #ffb86c; --library: #8be9fd; --label: #50fa7b; --regname: #8be9fd;
+}
+[data-theme=monokai] {
+  color-scheme: dark;
+  --bg: #272822; --bar: #1e1f1c; --panel: #2f302a; --raised: #49483e; --ink: #f8f8f2; --soft: #c5c5b8; --faint: #949383; --rule: #504f45;
+  --accent: #a6e22e; --on-accent: #1d2a05; --focus: #c0ee62; --screen: #171812;
+  --error: #ff7a9c; --error-bg: #55242f; --here: #534d24; --changed: #e6db74; --found: #3c4f56;
+  --comment: #9b9780; --string: #e6db74; --number: #bd97ff; --directive: #ff7a9c; --register: #fd9f3c; --library: #66d9ef; --label: #a6e22e; --regname: #66d9ef;
+}
+[data-theme=nord] {
+  color-scheme: dark;
+  --bg: #2e3440; --bar: #272c36; --panel: #343b49; --raised: #434c5e; --ink: #eceff4; --soft: #c3cad8; --faint: #929db3; --rule: #4c566a;
+  --accent: #88c0d0; --on-accent: #1b2f38; --focus: #a3d3e0; --screen: #1d2129;
+  --error: #eb9aa2; --error-bg: #533540; --here: #504c40; --changed: #ebcb8b; --found: #3b5270;
+  --comment: #98a4ba; --string: #a3be8c; --number: #c8a3c2; --directive: #92b4d6; --register: #e0a08a; --library: #8fbcbb; --label: #88c0d0; --regname: #88c0d0;
+}
+[data-theme=tokyo-night] {
+  color-scheme: dark;
+  --bg: #1a1b26; --bar: #16161e; --panel: #20222f; --raised: #30344a; --ink: #c8d0f5; --soft: #a4add2; --faint: #737ba3; --rule: #3a3f5a;
+  --accent: #7aa2f7; --on-accent: #0e1b3a; --focus: #9ab9fa; --screen: #101118;
+  --error: #f98a9f; --error-bg: #45202f; --here: #433b2a; --changed: #e0af68; --found: #283b66;
+  --comment: #7b85b0; --string: #9ece6a; --number: #ff9e64; --directive: #bb9af7; --register: #f4b88a; --library: #7dcfff; --label: #7aa2f7; --regname: #73daca;
+}
+[data-theme=github-light] {
+  color-scheme: light;
+  --bg: #ffffff; --bar: #eaeef2; --panel: #f6f8fa; --raised: #ffffff; --ink: #1f2328; --soft: #4f5862; --faint: #656d76; --rule: #cdd3da;
+  --accent: #0969da; --on-accent: #ffffff; --focus: #0969da; --screen: #0d1117;
+  --error: #b91c28; --error-bg: #ffebe9; --here: #fff3bf; --changed: #855500; --found: #ddf0ff;
+  --comment: #5f6873; --string: #0a3069; --number: #0550ae; --directive: #c01f2c; --register: #953800; --library: #6b41c2; --label: #7a3fc0; --regname: #0550ae;
+}
+[data-theme=solarized-light] {
+  color-scheme: light;
+  --bg: #fdf6e3; --bar: #eee8d5; --panel: #f8f1de; --raised: #fffaf0; --ink: #2f474f; --soft: #4c6168; --faint: #66777c; --rule: #d3cbb7;
+  --accent: #1c6ea8; --on-accent: #ffffff; --focus: #1c6ea8; --screen: #002b36;
+  --error: #b92a27; --error-bg: #f9dcd0; --here: #f5e3a4; --changed: #805f00; --found: #d8e6e6;
+  --comment: #617277; --string: #1f756e; --number: #a82c6c; --directive: #566600; --register: #b0400f; --library: #1a69a0; --label: #575bab; --regname: #1a69a0;
 }
 * { box-sizing: border-box; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -69,7 +127,6 @@ h1 span { font-weight: 400; color: var(--soft); }
 #tools button, #tools select, #star { background: none; border: 1px solid color-mix(in srgb, var(--faint) 65%, transparent); border-radius: 0; color: var(--soft); padding: 4px 10px; }
 #tools :is(button, select, a):hover:not(:disabled) { background-color: var(--raised); border-color: var(--soft); color: var(--ink); }
 #theme { display: flex; align-items: center; gap: 6px; } #theme span { display: none; } #theme svg { width: 17px; height: 17px; }
-:root[data-theme=light] #theme .sun, :root:not([data-theme=light]) #theme .moon { display: none; }
 #more { background: none; border-color: color-mix(in srgb, var(--faint) 65%, transparent); border-radius: 0; color: var(--soft); }
 #tools #file-menu button { background: none; border-color: transparent; } #tools #file-menu button:hover:not(:disabled) { background: var(--raised); }
 #tools select { width: 104px; appearance: none; padding-right: 26px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238a93a6' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 7px center; background-size: 15px; } #tools option { background: var(--panel); }
@@ -184,6 +241,15 @@ dialog p { margin: 0 0 12px; overflow-wrap: anywhere; } #ask-text { white-space:
 dialog input { background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 9px; max-width: 100%; }
 #ask { width: min(420px, calc(100vw - 28px)); } #ask-input { width: 100%; margin-bottom: 14px; }
 #ask-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+#theme-box { width: min(360px, calc(100vw - 28px)); margin-top: 56px; padding: 12px; box-shadow: 0 12px 34px rgb(0 0 0 / .4); }
+#theme-box::backdrop { background: none; }
+#theme-box h2 { font-size: 15px; margin: 2px 8px 8px; }
+#theme-list { display: grid; gap: 2px; }
+#theme-list button { display: flex; align-items: center; gap: 12px; padding: 4px 8px; background: none; border-color: transparent; text-align: left; }
+#theme-list button:is(:hover, :focus) { background: var(--raised); }
+#theme-list button[aria-pressed=true]::after { content: "Current"; margin-left: auto; font-size: 12.5px; }
+.swatch { display: flex; gap: 4px; padding: 6px; background: var(--bg); border: 1px solid var(--rule); border-radius: 4px; }
+.swatch i { width: 9px; height: 9px; border-radius: 50%; background: var(--directive); } .swatch i:nth-child(2) { background: var(--string); } .swatch i:nth-child(3) { background: var(--register); } .swatch i:nth-child(4) { background: var(--label); }
 a { color: var(--accent); }
 #hint { position: fixed; z-index: 6; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 10px 13px; background: var(--raised); border: 1px solid var(--faint); border-radius: 5px; box-shadow: 0 8px 26px rgb(0 0 0 / .35); font: 13.5px/1.45 system-ui, sans-serif; pointer-events: none; }
 #hint p { margin: 0; } #hint .hint-top b { font: 700 14px var(--mono); color: var(--accent); margin-right: 4px; } #hint .hint-top + p { margin-top: 5px; }

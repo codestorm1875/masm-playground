@@ -705,15 +705,37 @@ function setHints(on) {
 }
 setHints(layout.hints !== false);
 const theme = value => { document.documentElement.dataset.theme = value; };
+const themes = [...$('theme-list').children];
+let keptTheme = 'dark';
 $('theme').onclick = () => {
-  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-  theme(next);
-  try { localStorage.setItem('masm.theme', next); } catch { return; }
+  keptTheme = document.documentElement.dataset.theme;
+  for (const button of themes) button.setAttribute('aria-pressed', button.value === keptTheme);
+  $('theme-box').showModal();
+  (themes.find(button => button.value === keptTheme) ?? themes[0]).focus();
 };
+$('theme-list').addEventListener('focusin', e => theme(e.target.value));
+$('theme-list').onkeydown = e => {
+  const at = themes.indexOf(document.activeElement), last = themes.length - 1;
+  const to = { ArrowDown: at === last ? 0 : at + 1, ArrowUp: at > 0 ? at - 1 : last, Home: 0, End: last }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  themes[to].focus();
+};
+$('theme-box').onclick = e => {
+  const picked = e.target.closest('#theme-list button')?.value;
+  if (picked) {
+    keptTheme = picked;
+    try { localStorage.setItem('masm.theme', picked); } catch { /* still applies until the page closes */ }
+  }
+  if (picked || e.target === $('theme-box')) $('theme-box').close();
+};
+$('theme-box').onclose = () => theme(keptTheme);
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', e => {
   let saved = null;
   try { saved = localStorage.getItem('masm.theme'); } catch { saved = null; }
-  if (!saved) theme(e.matches ? 'light' : 'dark');
+  if (saved) return;
+  keptTheme = e.matches ? 'light' : 'dark';
+  if (!$('theme-box').open) theme(keptTheme);
 });
 $('hints').onclick = () => { setHints(layout.hints === false); keepLayout(); };
 
