@@ -241,14 +241,13 @@ dialog p { margin: 0 0 12px; overflow-wrap: anywhere; } #ask-text { white-space:
 dialog input { background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 9px; max-width: 100%; }
 #ask { width: min(420px, calc(100vw - 28px)); } #ask-input { width: 100%; margin-bottom: 14px; }
 #ask-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-#theme-box { width: min(360px, calc(100vw - 28px)); margin-top: 56px; padding: 12px; box-shadow: 0 12px 34px rgb(0 0 0 / .4); }
+#theme-box { position: fixed; inset: var(--top) auto auto var(--left); width: 280px; max-height: calc(100dvh - var(--top) - 8px); margin: 0; padding: 5px; border-color: var(--faint); border-radius: 0; box-shadow: 0 10px 28px rgb(0 0 0 / .35); font-size: 14px; }
 #theme-box::backdrop { background: none; }
-#theme-box h2 { font-size: 15px; margin: 2px 8px 8px; }
-#theme-list { display: grid; gap: 2px; }
-#theme-list button { display: flex; align-items: center; gap: 12px; padding: 4px 8px; background: none; border-color: transparent; text-align: left; }
-#theme-list button:is(:hover, :focus) { background: var(--raised); }
-#theme-list button[aria-pressed=true]::after { content: "Current"; margin-left: auto; font-size: 12.5px; }
-.swatch { display: flex; gap: 4px; padding: 6px; background: var(--bg); border: 1px solid var(--rule); border-radius: 4px; }
+#theme-list { display: grid; gap: 5px; }
+#theme-list button { display: flex; align-items: center; gap: 10px; padding: 3px 8px; background: none; border-color: color-mix(in srgb, var(--faint) 65%, transparent); border-radius: 0; color: var(--soft); text-align: left; }
+#theme-list button:is(:hover, :focus) { background: var(--raised); border-color: var(--soft); color: var(--ink); }
+#theme-list button[aria-pressed=true]::after { content: "Current"; margin-left: auto; font-size: 12px; }
+.swatch { display: flex; gap: 4px; padding: 6px; background: var(--bg); border: 1px solid var(--rule); }
 .swatch i { width: 9px; height: 9px; border-radius: 50%; background: var(--directive); } .swatch i:nth-child(2) { background: var(--string); } .swatch i:nth-child(3) { background: var(--register); } .swatch i:nth-child(4) { background: var(--label); }
 a { color: var(--accent); }
 #hint { position: fixed; z-index: 6; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 10px 13px; background: var(--raised); border: 1px solid var(--faint); border-radius: 5px; box-shadow: 0 8px 26px rgb(0 0 0 / .35); font: 13.5px/1.45 system-ui, sans-serif; pointer-events: none; }

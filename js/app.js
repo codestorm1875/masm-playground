@@ -707,10 +707,19 @@ setHints(layout.hints !== false);
 const theme = value => { document.documentElement.dataset.theme = value; };
 const themes = [...$('theme-list').children];
 let keptTheme = 'dark';
+function placeThemes() {
+  const box = $('theme-box'), phone = $('more').offsetParent !== null;
+  const at = $(phone ? 'more' : 'theme').getBoundingClientRect();
+  const left = phone ? at.right - box.offsetWidth : at.left;
+  box.style.setProperty('--left', `${Math.max(8, Math.min(left, innerWidth - box.offsetWidth - 8))}px`);
+  box.style.setProperty('--top', `${at.bottom + 4}px`);
+}
+addEventListener('resize', () => { if ($('theme-box').open) placeThemes(); });
 $('theme').onclick = () => {
   keptTheme = document.documentElement.dataset.theme;
   for (const button of themes) button.setAttribute('aria-pressed', button.value === keptTheme);
   $('theme-box').showModal();
+  placeThemes();
   (themes.find(button => button.value === keptTheme) ?? themes[0]).focus();
 };
 $('theme-list').addEventListener('focusin', e => theme(e.target.value));
