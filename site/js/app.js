@@ -1,4 +1,5 @@
 import { highlight } from './highlight.js';
+import { lostLayout, tidy } from './tidy.js';
 import { makeKey, SHIFT, CTRL, ALT } from './keys.js';
 import { explainByte, explainFlag, explainInstruction, explainPanel, explainRegister, explainSlot, explainWord } from './help.js';
 
@@ -491,6 +492,32 @@ ui.code.addEventListener('input', () => {
   save.timer = setTimeout(save, 300);
 });
 ui.code.addEventListener('scroll', scrollSync);
+ui.code.addEventListener('paste', e => {
+  const text = (e.clipboardData?.getData('text/plain') ?? '').replace(/\r\n?/g, '\n');
+  const start = ui.code.selectionStart, line = ui.code.value.slice(0, start).split('\n').at(-1);
+  if (!SOURCE.test(active().name) || line.trim() || !lostLayout(text)) return;
+  const neat = tidy(text);
+  if (neat === text) return;
+  e.preventDefault();
+  ui.code.setSelectionRange(start - line.length, ui.code.selectionEnd);
+  document.execCommand('insertText', false, neat);
+  toast('The pasted code had lost its spacing, so it was tidied up.');
+});
+function tidyFile() {
+  if (!SOURCE.test(active().name)) return toast('Only .asm and .inc files can be tidied.');
+  const old = ui.code.value, neat = tidy(old);
+  if (neat === old) return toast('The spacing is already tidy.');
+  const line = old.slice(0, ui.code.selectionStart).split('\n').length, { scrollTop } = ui.code;
+  show('code');
+  ui.code.focus();
+  ui.code.select();
+  document.execCommand('insertText', false, neat);
+  const at = neat.split('\n').slice(0, line).join('\n').length;
+  ui.code.setSelectionRange(at, at);
+  ui.code.scrollTop = scrollTop;
+  toast('Spacing tidied. Ctrl+Z undoes it.');
+}
+$('tidy').onclick = tidyFile;
 let escaped = false;
 ui.code.addEventListener('keydown', e => {
   if (e.key === 'Tab' && !escaped && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); document.execCommand('insertText', false, '    '); }
@@ -776,7 +803,8 @@ $('picker').onchange = async e => {
 };
 document.addEventListener('keydown', e => {
   const paused = state === 'paused';
-  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); paused ? $('resume').click() : run(); }
+  if (e.altKey && e.shiftKey && e.code === 'KeyF' && !document.querySelector('dialog[open]')) { e.preventDefault(); tidyFile(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); paused ? $('resume').click() : run(); }
   else if (e.key === 'F9') { e.preventDefault(); paused ? $('resume').click() : run(); }
   else if (paused && e.key === 'F10') { e.preventDefault(); $('over').click(); }
   else if (paused && e.key === 'F11') { e.preventDefault(); $(e.shiftKey ? 'out' : 'step').click(); }

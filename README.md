@@ -14,6 +14,7 @@ Write, run and debug 32-bit MASM programs with Irvine32, entirely in your browse
 - **Teaches as you go.** Rest the mouse on a register, flag, instruction, directive, Irvine procedure, stack value or byte to see what it is and what it holds right now. It works in your code as well as in the panels.
 - **Explains mistakes.** Assembler errors and crashes point to the line that caused them.
 - **Shares by link.** The Share button packs your code into the link itself. There is no server and nothing you type is uploaded.
+- **Tidies your code.** Code copied from a PDF or slides usually loses its spacing, so it is lined up again when you paste it. Tidy up spacing in the File menu does the same for any file.
 - **Comes in ten themes.** VS Code Dark, One Dark, Dracula, Monokai, Nord, Tokyo Night, GitHub Light, Solarized Light, and the playground's own dark and light. Preview them with the arrow keys, and your choice is remembered.
 - **Works on phones,** with the code, console and debugger each on their own tab.
 
@@ -42,6 +43,7 @@ Pick a program from **Examples**, or paste your own, then press **Run**. Click t
 | Step into | F11 | Go inside your own procedure |
 | Step out | Shift+F11 | Run until the procedure returns |
 | Instruction | F8 | Run one machine instruction |
+| File → Tidy up spacing | Shift+Alt+F | Indent and line up the code |
 
 Click a line number to set a breakpoint. Click a variable, register or stack value to see it in memory. Drag the lines between panels to resize them. The palette button changes the theme.
 
