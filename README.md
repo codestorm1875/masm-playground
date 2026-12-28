@@ -14,6 +14,7 @@ Write, run and debug 32-bit MASM programs with Irvine32, entirely in your browse
 - **Teaches as you go.** Rest the mouse on a register, flag, instruction, directive, Irvine procedure, stack value or byte to see what it is and what it holds right now. It works in your code as well as in the panels.
 - **Explains mistakes.** Assembler errors and crashes point to the line that caused them.
 - **Shares by link.** The Share button packs your code into the link itself. There is no server and nothing you type is uploaded.
+- **Arranges your way.** Drag any panel by its title onto another to swap them, the code editor included. Close the ones you don't need and the rest fill the space. The Panels button brings them back.
 - **Suggests as you type.** Instructions, registers, Irvine procedures, and your own variables, labels and procedures, each with a short description. It fits what you are typing, such as labels after a jump. Tab or Enter picks one.
 - **Tidies your code.** Code copied from a PDF or slides usually loses its spacing, so it is lined up again when you paste it. Tidy up spacing in the File menu does the same for any file.
 - **Comes in ten themes.** VS Code Dark, One Dark, Dracula, Monokai, Nord, Tokyo Night, GitHub Light, Solarized Light, and the playground's own dark and light. Preview them with the arrow keys, and your choice is remembered.
