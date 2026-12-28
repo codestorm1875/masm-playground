@@ -68,3 +68,13 @@ test('printf handles floats and widths', () => {
   const r = run('INVOKE printf, ADDR f, 42, x', { data: 'f BYTE "%05d|%.2f",0\nx REAL8 3.14159' });
   assert.equal(r.output, '00042|3.14');
 });
+
+test('a program may declare its own .MODEL before including Irvine32', () => {
+  const source = head => [{ name: 'model.asm', text: `${head}INCLUDE Irvine32.inc\n.code\nmain PROC\n  mov eax, 30000h\n  call WriteHex\n  exit\nmain ENDP\nEND main\n` }];
+  for (const head of ['', '.686\n.MODEL FLAT, STDCALL\n.STACK\n', '.386\n.model flat,stdcall\n.stack 4096\n']) {
+    const built = compile(source(head));
+    assert.deepEqual(built.messages, []);
+    assert.equal(execute(built.program).output, '00030000');
+  }
+  assert.match(compile(source('.686\n.model small\n')).messages.join('\n'), /Multiple \.MODEL/);
+});
