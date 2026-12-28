@@ -104,6 +104,7 @@ function setMark(file, line, kind) {
 }
 
 function goTo(file, line, kind = 'error') {
+  openPanel('edit');
   show('code');
   const i = project.files.findIndex(f => f.name.toLowerCase() === file.toLowerCase());
   if (i < 0) return;
@@ -175,6 +176,7 @@ const encoder = new TextEncoder();
 const toBytes = f => f.latin ? Uint8Array.from(f.text, c => c.charCodeAt(0)) : encoder.encode(f.text);
 
 function setState(next, message) {
+  if (next === 'waiting') openPanel('output');
   state = next;
   const busy = next === 'running' || next === 'waiting', paused = next === 'paused';
   $('run').disabled = $('debug').disabled = busy || paused || next === 'loading';
@@ -204,10 +206,12 @@ function run(debug = false) {
     sources: project.files.filter(f => SOURCE.test(f.name)).map(({ name, text }) => ({ name, text: text.replace(/\r?\n/g, '\r\n') })),
     files: project.files.filter(f => !SOURCE.test(f.name)).map(f => ({ name: f.name, data: toBytes(f) })),
   });
+  if (!debug && !phone.matches && !showing('output')) toast('The console is closed. Open it with the Panels button.');
   if (!debug) ui.keys.focus({ preventScroll: true });
 }
 
 function problems(messages) {
+  if (messages.length) openPanel('edit');
   ui.problems.hidden = !messages.length;
   $('problem-list').replaceChildren(...messages.map(text => {
     const at = /^\s*(.+?)\((\d+)\)\s*:\s*(.*)$/.exec(text);
@@ -394,8 +398,7 @@ function show(view) {
 }
 function panels(on) {
   document.body.classList.toggle('debugging', on);
-  $('panels').setAttribute('aria-pressed', on);
-  $('panels').textContent = on ? 'Hide debugger panels' : 'Show debugger panels';
+  arrange();
 }
 
 function addOutput({ name, data }) {
@@ -582,6 +585,7 @@ ui.code.addEventListener('paste', e => {
 });
 function tidyFile() {
   if (!SOURCE.test(active().name)) return toast('Only .asm and .inc files can be tidied.');
+  openPanel('edit');
   const old = ui.code.value, neat = tidy(old);
   if (neat === old) return toast('The spacing is already tidy.');
   const line = old.slice(0, ui.code.selectionStart).split('\n').length, { scrollTop } = ui.code;
@@ -641,12 +645,13 @@ async function loadExample(file) {
   if (!response.ok) return toast('That example could not be loaded.');
   const text = (await response.text()).replace(/\r\n/g, '\n');
   const at = project.files.findIndex(f => f.name === file);
-  if (at >= 0) { select(at); return; }
+  if (at >= 0) { openPanel('edit'); select(at); return; }
   const lone = project.files.filter(f => /\.asm$/i.test(f.name));
   if (lone.length && !await ask({ title: 'Open this example?', text: `It replaces the files you have open now (${project.files.map(f => f.name).join(', ')}). Download or share them first if you want to keep them.`, buttons: [['Replace my files', 'yes'], ['Cancel', null]] })) return;
   project = { files: [{ name: file, text }], active: 0, breakpoints: [] };
   mark = null;
   problems([]);
+  openPanel('edit');
   select(0);
 }
 
@@ -657,7 +662,8 @@ $('resume').onclick = () => worker.postMessage({ type: 'resume' });
 for (const [id, kind] of [['step', 'into'], ['over', 'over'], ['out', 'out'], ['instruction', 'instruction']]) $(id).onclick = () => worker.postMessage({ type: 'step', kind });
 $('restart').onclick = () => { worker.postMessage({ type: 'stop' }); restarting = true; };
 $('panels').onclick = () => {
-  const on = !document.body.classList.contains('debugging');
+  const on = !DEBUG.some(showing);
+  if (on && DEBUG.every(id => layout.closed.includes(id))) layout.closed = layout.closed.filter(id => !DEBUG.includes(id));
   panels(on);
   show(on ? 'debugger' : 'code');
   layout.panels = on;
@@ -665,12 +671,12 @@ $('panels').onclick = () => {
 };
 $('views').onclick = e => { if (e.target.dataset.view) show(e.target.dataset.view); };
 function closeMenus() {
-  for (const [button, menu] of [['more', 'tools'], ['file', 'file-menu']]) {
+  for (const [button, menu] of [['more', 'tools'], ['file', 'file-menu'], ['view', 'view-menu']]) {
     $(menu).classList.remove('open');
     $(button).setAttribute('aria-expanded', false);
   }
 }
-for (const [button, menu] of [['more', 'tools'], ['file', 'file-menu']]) {
+for (const [button, menu] of [['more', 'tools'], ['file', 'file-menu'], ['view', 'view-menu']]) {
   $(button).onclick = () => {
     const open = !$(menu).classList.contains('open');
     closeMenus();
@@ -678,12 +684,121 @@ for (const [button, menu] of [['more', 'tools'], ['file', 'file-menu']]) {
     $(button).setAttribute('aria-expanded', open);
   };
 }
-document.addEventListener('click', e => { if (!e.target.closest('#file, #more, #examples')) closeMenus(); });
+document.addEventListener('click', e => { if (!e.target.closest('#file, #more, #examples, #view, #view-menu, .shut')) closeMenus(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); });
 
 let layout = { panels: true, hints: true, sizes: {} };
 try { layout = { ...layout, ...JSON.parse(localStorage.getItem('masm.layout')) }; } catch { layout.sizes = {}; }
+const PANELS = ['edit', 'machine-code', 'output', 'state', 'stack-panel', 'memory-panel'], DEBUG = PANELS.filter(id => id !== 'edit' && id !== 'output');
+if (!Array.isArray(layout.order) || [...layout.order].sort().join() !== [...PANELS].sort().join()) layout.order = [...PANELS];
+layout.closed = Array.isArray(layout.closed) ? PANELS.filter(id => layout.closed.includes(id)) : [];
+if (layout.closed.length === PANELS.length) layout.closed = [];
 const keepLayout = () => { try { localStorage.setItem('masm.layout', JSON.stringify(layout)); } catch { return; } };
+const places = [...document.querySelectorAll('.place')], phone = matchMedia('(max-width: 860px)');
+const panelName = id => document.querySelector(`[data-panel="${id}"]`).textContent;
+const showing = id => !layout.closed.includes(id) && (!DEBUG.includes(id) || document.body.classList.contains('debugging'));
+/** Puts each panel in its place and gives the room of closed ones to the rest. Phones always use the standard order. */
+function arrange() {
+  const order = phone.matches ? PANELS : layout.order, focused = document.activeElement;
+  const moved = order.map((id, i) => [$(id), places[i]]).filter(([panel, place]) => panel.parentElement !== place);
+  const scrolled = moved.flatMap(([panel]) => [panel, ...panel.querySelectorAll('.scroll, #screen, #code, #tabs')]).map(x => [x, x.scrollTop, x.scrollLeft]);
+  for (const [panel, place] of moved) place.prepend(panel);
+  const full = order.map(showing), [side, top, bottom, state, stack, memory] = full;
+  const mid = top || bottom, raw = stack || memory, right = state || raw, main = mid || right;
+  places.forEach((place, i) => {
+    place.classList.toggle('gone', !full[i]);
+    const shut = place.querySelector('.shut'), label = `Close ${panelName(order[i])}`;
+    shut.title = label;
+    shut.setAttribute('aria-label', label);
+  });
+  const set = (x, name, on) => x.classList.toggle(name, on);
+  set(document.body, 'bar-only', !side);
+  set($('side'), 'fill', side && !main);
+  set(document.querySelector('main'), 'gone', !main);
+  set($('mid'), 'gone', !mid); set($('mid'), 'fill', !right);
+  set($('right'), 'gone', !right); set($('raw'), 'gone', !raw);
+  set(places[1], 'fill', !bottom); set(places[3], 'fill', !raw); set(places[4], 'fill', !memory);
+  const lines = { '--side': side && main, '--top': top && bottom, '--mid': mid && right, '--state': state && raw, '--stack': stack && memory };
+  for (const divider of document.querySelectorAll('.divider')) set(divider, 'gone', !lines[divider.dataset.size]);
+  for (const button of document.querySelectorAll('[data-panel]')) button.setAttribute('aria-checked', showing(button.dataset.panel));
+  const on = DEBUG.some(showing);
+  $('panels').setAttribute('aria-pressed', on);
+  $('panels').textContent = on ? 'Hide debugger panels' : 'Show debugger panels';
+  for (const [x, y, z] of scrolled) { x.scrollTop = y; x.scrollLeft = z; }
+  if (moved.length && focused !== document.activeElement && focused.isConnected) focused.focus({ preventScroll: true });
+  scrollSync();
+}
+function openPanel(id) {
+  if (phone.matches || showing(id)) return;
+  if (DEBUG.includes(id) && !document.body.classList.contains('debugging')) {
+    layout.closed = [...new Set([...layout.closed, ...DEBUG])];
+    layout.panels = true;
+    document.body.classList.add('debugging');
+  }
+  layout.closed = layout.closed.filter(x => x !== id);
+  arrange();
+  keepLayout();
+}
+function closePanel(id) {
+  if (PANELS.filter(showing).length < 2) return toast('This is the last open panel.');
+  layout.closed.push(id);
+  arrange();
+  keepLayout();
+}
+places.forEach((place, i) => { place.querySelector('.shut').onclick = () => { closePanel(layout.order[i]); $('view').focus(); }; });
+$('view-menu').onclick = e => {
+  const id = e.target.dataset.panel;
+  if (id) showing(id) ? closePanel(id) : openPanel(id);
+};
+$('reset').onclick = () => {
+  Object.assign(layout, { order: [...PANELS], closed: [], panels: true });
+  for (const divider of document.querySelectorAll('.divider')) resize(divider, null);
+  panels(true);
+  keepLayout();
+};
+phone.addEventListener('change', arrange);
+
+document.addEventListener('pointerdown', e => {
+  const handle = e.target.closest?.('.panel h2, .tabbar'), from = handle?.closest('.place');
+  if (!from || phone.matches || e.button || e.target.closest('.shut, #add, .close') || (e.pointerType === 'touch' && e.target.closest('.tab'))) return;
+  const start = [e.clientX, e.clientY];
+  let moving = false, target = null;
+  const move = e => {
+    if (!moving && Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 6) return;
+    if (!moving) {
+      moving = true;
+      handle.setPointerCapture(e.pointerId);
+      document.body.classList.add('moving');
+      from.classList.add('held');
+    }
+    hideHint();
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.place') ?? null;
+    if (over === target) return;
+    target?.classList.remove('target');
+    target = over === from ? null : over;
+    target?.classList.add('target');
+  };
+  const finish = drop => {
+    removeEventListener('pointermove', move);
+    removeEventListener('pointerup', up);
+    removeEventListener('pointercancel', cancel);
+    removeEventListener('keydown', key, true);
+    document.body.classList.remove('moving');
+    from.classList.remove('held');
+    target?.classList.remove('target');
+    if (!drop || !target) return;
+    const a = places.indexOf(from), b = places.indexOf(target);
+    [layout.order[a], layout.order[b]] = [layout.order[b], layout.order[a]];
+    arrange();
+    keepLayout();
+  };
+  const up = () => finish(true), cancel = () => finish(false);
+  const key = e => { if (e.key === 'Escape' && moving) { e.preventDefault(); e.stopPropagation(); finish(false); } };
+  addEventListener('pointermove', move);
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', cancel);
+  addEventListener('keydown', key, true);
+});
 function resize(divider, percent) {
   const name = divider.dataset.size;
   if (percent === null) { delete layout.sizes[name]; document.body.style.removeProperty(name); }
@@ -873,6 +988,7 @@ $('listing').onclick = () => download(active().name.replace(/\.\w+$/, '') + '.ls
 $('about').onclick = () => $('about-box').showModal();
 $('examples').onchange = e => { closeMenus(); const { value } = e.target; e.target.value = ''; if (value) loadExample(value); };
 $('picker').onchange = async e => {
+  if (e.target.files.length) openPanel('edit');
   for (const file of e.target.files) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     let text, latin = false;

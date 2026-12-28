@@ -32,9 +32,22 @@
         <button id="download">Download this file</button>
         <button id="listing" disabled>Download listing</button>
         <button id="tidy" title="Shift+Alt+F">Tidy up spacing</button>
-        <button id="panels" aria-pressed="false">Show debugger panels</button>
         <button id="hints">Turn off explanations</button>
         <button id="suggest">Turn off suggestions</button>
+      </div>
+    </div>
+    <div class="menu" id="layout">
+      <button id="view" title="Panels" aria-label="Panels" aria-expanded="false" aria-controls="view-menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.5h12v11H2zM7 2.5v11M7 8h7"/></svg></button>
+      <div id="view-menu">
+        <button data-panel="edit" role="menuitemcheckbox">Code</button>
+        <button data-panel="machine-code" role="menuitemcheckbox">Disassembly</button>
+        <button data-panel="output" role="menuitemcheckbox">Console</button>
+        <button data-panel="state" role="menuitemcheckbox">Registers and variables</button>
+        <button data-panel="stack-panel" role="menuitemcheckbox">Stack</button>
+        <button data-panel="memory-panel" role="menuitemcheckbox">Memory</button>
+        <hr>
+        <button id="panels" aria-pressed="false">Show debugger panels</button>
+        <button id="reset">Reset layout</button>
       </div>
     </div>
     <button id="about">Help</button>
@@ -54,6 +67,7 @@
   <button data-view="console" aria-pressed="false">Console</button>
   <button data-view="debugger" aria-pressed="false">Debugger</button>
 </nav>
+<div class="place" data-place="0">
   <section id="edit" aria-label="Code">
     <div class="tabbar"><div id="tabs"></div><button id="add" title="Add a file" aria-label="New file">+</button></div>
     <div class="editor">
@@ -66,23 +80,32 @@
     </div>
     <div id="problems" role="alert" hidden><ul id="problem-list"></ul></div>
   </section>
+  <button class="shut"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+</div>
 </div>
 <div class="divider" role="separator" tabindex="0" data-size="--side" aria-label="Resize the code column"></div>
 <main>
 <div id="mid">
+<div class="place" data-place="1">
   <section id="machine-code" class="panel debug" aria-label="Disassembly">
     <h2>Disassembly</h2>
     <div class="scroll"><p class="empty">Press Debug to see the machine code for each line.</p><div id="listing-rows"></div></div>
   </section>
+  <button class="shut"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+</div>
 <div class="divider" role="separator" tabindex="0" data-size="--top" aria-label="Resize the disassembly and console"></div>
+<div class="place" data-place="2">
   <section id="output" class="panel" aria-label="Console">
     <h2>Console</h2>
     <div id="screen"><textarea id="keys" rows="1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Program console. Type input here"></textarea></div>
     <div id="pad" aria-label="Extra keys"><button data-key="Escape">Esc</button><button data-key="ArrowLeft" aria-label="Left">←</button><button data-key="ArrowUp" aria-label="Up">↑</button><button data-key="ArrowDown" aria-label="Down">↓</button><button data-key="ArrowRight" aria-label="Right">→</button><button data-key="Enter">Enter</button></div>
   </section>
+  <button class="shut"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+</div>
 </div>
 <div class="divider" role="separator" tabindex="0" data-size="--mid" aria-label="Resize the disassembly column"></div>
 <div id="right">
+<div class="place" data-place="3">
   <section id="state" class="panel debug" aria-label="Registers and variables">
     <h2>Registers</h2><div id="regs"><p class="empty">Values appear here when the program pauses.</p></div>
     <div id="flags"></div>
@@ -90,16 +113,24 @@
     <div id="locals-part" hidden><h2 id="locals-title">Locals</h2><div id="locals"></div></div>
     <h2>Variables</h2><div id="variables"><p class="empty">Your data, with its types and values.</p></div>
   </section>
+  <button class="shut"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+</div>
 <div class="divider" role="separator" tabindex="0" data-size="--state" aria-label="Resize the registers"></div>
 <div id="raw">
+<div class="place" data-place="4">
   <section id="stack-panel" class="panel debug" aria-label="Stack">
     <h2>Stack</h2><div class="scroll" id="stack"><p class="empty">The stack, starting at ESP.</p></div>
   </section>
+  <button class="shut"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+</div>
 <div class="divider" role="separator" tabindex="0" data-size="--stack" aria-label="Resize the stack and memory"></div>
+<div class="place" data-place="5">
   <section id="memory-panel" class="panel debug" aria-label="Memory">
     <div class="bar"><h2>Memory</h2><form id="find"><input id="where" aria-label="Go to a variable, register or address" placeholder="Variable, ESI or 402000h" autocomplete="off" autocapitalize="off" spellcheck="false"><button>Go</button></form><button id="back" aria-label="Earlier memory">↑</button><button id="ahead" aria-label="Later memory">↓</button></div>
     <div class="scroll" id="memory"><p class="empty">Bytes in hex and as text.</p></div>
   </section>
+  <button class="shut"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+</div>
 </div>
 </div>
 </main>
@@ -131,7 +162,7 @@
     <li><b>Explanations:</b> rest the mouse on a register, flag, instruction, Irvine procedure, stack value or byte to see what it is. This works in your code too. On a phone, tap it in the debugger.</li>
     <li><b>Debugging:</b> press Debug, then move a line or one instruction at a time. Anything that just changed is highlighted. Click a variable, register or stack value to see it in memory.</li>
     <li><b>Breakpoints:</b> click a line number, or an address in the disassembly, to pause there.</li>
-    <li><b>Layout:</b> drag the lines between panels to resize them. Double-click a line to reset it.</li>
+    <li><b>Layout:</b> drag a panel by its title onto another to swap them, and press × to close one. The Panels button opens them again or resets everything. Drag the lines between panels to resize them, and double-click a line to reset it.</li>
     <li><b>Suggestions:</b> a list appears as you type. Tab or Enter picks one, the up and down arrows move, and Esc closes it. Ctrl+Space opens it any time. You can turn it off in the File menu.</li>
     <li><b>Tidy up spacing:</b> in the File menu, or Shift+Alt+F. It lines your code up again. Code pasted from a PDF is tidied for you.</li>
     <li><b>Themes:</b> press the palette button. The up and down arrows preview a theme, Enter keeps it and Esc goes back.</li>
