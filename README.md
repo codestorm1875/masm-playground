@@ -14,17 +14,19 @@ Write, run and debug 32-bit MASM programs with Irvine32, entirely in your browse
 - **Teaches as you go.** Rest the mouse on a register, flag, instruction, directive, Irvine procedure, stack value or byte to see what it is and what it holds right now. It works in your code as well as in the panels.
 - **Explains mistakes.** Assembler errors and crashes point to the line that caused them.
 - **Shares by link.** The Share button packs your code into the link itself. There is no server and nothing you type is uploaded.
-- **Has ten themes.** Two of its own plus VS Code Dark, One Dark, Dracula, Monokai, Nord, Tokyo Night, GitHub Light and Solarized Light.
-- **Works on phones.**
+- **Comes in ten themes.** VS Code Dark, One Dark, Dracula, Monokai, Nord, Tokyo Night, GitHub Light, Solarized Light, and the playground's own dark and light. Preview them with the arrow keys, and your choice is remembered.
+- **Works on phones,** with the code, console and debugger each on their own tab.
 
 ![Hovering over EAX explains the register and shows its value split into its 32-bit, 16-bit and 8-bit parts](docs/explain.png)
+
+![The same code in all ten themes](docs/themes.png)
 
 ![Code, console and debugger on a phone](docs/phones.png)
 
 <details>
-<summary>Light theme</summary>
+<summary>The debugger in a light theme</summary>
 
-![The debugger in the light theme](docs/light.png)
+![The debugger in the Playground Light theme](docs/light.png)
 
 </details>
 
@@ -41,7 +43,7 @@ Pick a program from **Examples**, or paste your own, then press **Run**. Click t
 | Step out | Shift+F11 | Run until the procedure returns |
 | Instruction | F8 | Run one machine instruction |
 
-Click a line number to set a breakpoint. Click a variable, register or stack value to see it in memory. Drag the lines between panels to resize them.
+Click a line number to set a breakpoint. Click a variable, register or stack value to see it in memory. Drag the lines between panels to resize them. The palette button changes the theme.
 
 ## Limits
 
