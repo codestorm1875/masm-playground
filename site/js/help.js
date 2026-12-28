@@ -327,6 +327,8 @@ const hex = (v, n = 8) => (v >>> 0).toString(16).toUpperCase().padStart(n, '0') 
 const signed = (v, bits) => bits === 32 ? v | 0 : v << (32 - bits) >> (32 - bits);
 const character = b => b >= 32 && b < 127 ? `'${String.fromCharCode(b)}'` : null;
 
+export const instructionNames = () => [...INSTRUCTIONS.keys(), ...['j', 'set', 'cmov'].flatMap(kind => [...CONDITIONS.keys()].map(c => kind + c))];
+
 export function parseNumber(text) {
   const t = text.toLowerCase();
   const pick = (re, base) => re.test(t) ? parseInt(t, base) : null;

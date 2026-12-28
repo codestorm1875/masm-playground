@@ -34,6 +34,7 @@
         <button id="tidy" title="Shift+Alt+F">Tidy up spacing</button>
         <button id="panels" aria-pressed="false">Show debugger panels</button>
         <button id="hints">Turn off explanations</button>
+        <button id="suggest">Turn off suggestions</button>
       </div>
     </div>
     <button id="about">Help</button>
@@ -60,7 +61,7 @@
       <div class="surface">
         <div id="band" hidden></div>
         <pre id="paint" aria-hidden="true"></pre>
-        <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" wrap="off" aria-label="Code editor"></textarea>
+        <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" wrap="off" aria-label="Code editor" aria-autocomplete="list" aria-controls="choices"></textarea>
       </div>
     </div>
     <div id="problems" role="alert" hidden><ul id="problem-list"></ul></div>
@@ -105,6 +106,7 @@
 <span id="ruler" aria-hidden="true">0</span>
 <input type="file" id="picker" multiple hidden>
 <div id="hint" role="tooltip" hidden></div>
+<div id="choices" role="listbox" aria-label="Suggestions" hidden></div>
 <div id="toast" role="status"></div>
 <dialog id="ask"><form method="dialog"><h2 id="ask-title"></h2><p id="ask-text"></p><input id="ask-input" aria-labelledby="ask-title"><div id="ask-buttons"></div></form></dialog>
 <dialog id="theme-box" aria-label="Colour theme">
@@ -130,6 +132,7 @@
     <li><b>Debugging:</b> press Debug, then move a line or one instruction at a time. Anything that just changed is highlighted. Click a variable, register or stack value to see it in memory.</li>
     <li><b>Breakpoints:</b> click a line number, or an address in the disassembly, to pause there.</li>
     <li><b>Layout:</b> drag the lines between panels to resize them. Double-click a line to reset it.</li>
+    <li><b>Suggestions:</b> a list appears as you type. Tab or Enter picks one, the up and down arrows move, and Esc closes it. Ctrl+Space opens it any time. You can turn it off in the File menu.</li>
     <li><b>Tidy up spacing:</b> in the File menu, or Shift+Alt+F. It lines your code up again. Code pasted from a PDF is tidied for you.</li>
     <li><b>Themes:</b> press the palette button. The up and down arrows preview a theme, Enter keeps it and Esc goes back.</li>
     <li><b>Files:</b> files your program creates show up as tabs. Your work is saved in this browser only, so download anything important.</li>

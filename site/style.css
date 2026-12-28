@@ -256,6 +256,9 @@ dialog input { background: var(--bg); border: 1px solid var(--faint); border-rad
 .swatch i { width: 9px; height: 9px; border-radius: 50%; background: var(--directive); } .swatch i:nth-child(2) { background: var(--string); } .swatch i:nth-child(3) { background: var(--register); } .swatch i:nth-child(4) { background: var(--label); }
 a { color: var(--accent); }
 #hint { position: fixed; z-index: 6; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 10px 13px; background: var(--raised); border: 1px solid var(--faint); border-radius: 0; box-shadow: 0 8px 26px rgb(0 0 0 / .35); font: 13.5px/1.45 system-ui, sans-serif; pointer-events: none; }
+#choices { position: fixed; z-index: 6; width: max-content; min-width: 200px; max-width: min(440px, calc(100vw - 16px)); max-height: 218px; overflow-y: auto; padding: 4px; background: var(--panel); border: 1px solid var(--faint); box-shadow: 0 8px 26px rgb(0 0 0 / .35); }
+#choices div { display: flex; align-items: baseline; gap: 16px; padding: 2px 8px; cursor: pointer; white-space: nowrap; } #choices div:hover { background: color-mix(in srgb, var(--raised) 50%, transparent); } #choices [aria-selected=true] { background: var(--raised); }
+#choices b { font: 13.5px/22px var(--mono); } #choices span { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--soft); font-size: 12.5px; }
 #hint p { margin: 0; } #hint .hint-top b { font: 700 14px var(--mono); color: var(--accent); margin-right: 4px; } #hint .hint-top + p { margin-top: 5px; }
 #hint .size { margin-left: 6px; padding: 1px 6px; border: 1px solid var(--faint); color: var(--soft); font-size: 12px; white-space: nowrap; }
 #hint .bits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin-top: 9px; min-width: 270px; font: 12px/1.35 var(--mono); text-align: center; }
@@ -333,6 +336,7 @@ a { color: var(--accent); }
   #views button { flex: 1; background: none; border: 0; border-radius: 0; color: var(--soft); }
   #views [aria-pressed=true] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -3px var(--accent); }
   .editor, #where, dialog input { font-size: 16px; }
+  #choices { max-height: 190px; } #choices div { padding: 7px 10px; }
   #ask, #about-box { width: calc(100vw - 24px); max-width: none; padding: 16px; font-size: 14px; } #about-box { padding-bottom: 0; }
   dialog h2 { font-size: 17px; } dialog input { min-height: 42px; }
   #ask-buttons button { flex: 1; }

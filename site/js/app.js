@@ -1,4 +1,5 @@
 import { highlight } from './highlight.js';
+import { suggest } from './complete.js';
 import { lostLayout, tidy } from './tidy.js';
 import { makeKey, SHIFT, CTRL, ALT } from './keys.js';
 import { explainByte, explainFlag, explainInstruction, explainPanel, explainRegister, explainSlot, explainWord } from './help.js';
@@ -483,15 +484,91 @@ ui.keys.addEventListener('beforeinput', e => {
 });
 ui.screen.addEventListener('click', () => { if (!String(getSelection())) ui.keys.focus({ preventScroll: true }); });
 
-ui.code.addEventListener('input', () => {
+ui.code.addEventListener('input', e => {
   active().text = ui.code.value;
   delete active().latin;
   if (mark) mark = null;
   drawCode();
   clearTimeout(save.timer);
   save.timer = setTimeout(save, 300);
+  const typing = e.inputType === 'insertCompositionText' || (e.inputType === 'insertText' && e.data?.length === 1);
+  if (typing || (e.inputType === 'deleteContentBackward' && !choices.hidden)) offer(); else closeChoices();
 });
-ui.code.addEventListener('scroll', scrollSync);
+ui.code.addEventListener('scroll', () => { scrollSync(); if (!choices.hidden) placeChoices(); });
+
+const choices = $('choices');
+let offered = { from: 0, items: [] }, chosen = 0;
+function closeChoices() {
+  choices.hidden = true;
+  ui.code.removeAttribute('aria-activedescendant');
+}
+function choose(i) {
+  chosen = (i + offered.items.length) % offered.items.length;
+  [...choices.children].forEach((row, n) => row.setAttribute('aria-selected', n === chosen));
+  choices.children[chosen].scrollIntoView({ block: 'nearest' });
+  ui.code.setAttribute('aria-activedescendant', `choice-${chosen}`);
+}
+function placeChoices() {
+  const r = ui.code.getBoundingClientRect(), style = getComputedStyle(ui.code), pad = parseFloat(style.paddingLeft), height = parseFloat(style.lineHeight);
+  const width = $('ruler').getBoundingClientRect().width * parseFloat(style.fontSize) / 100;
+  const lines = ui.code.value.slice(0, offered.from).split('\n');
+  let column = 0;
+  for (const c of lines.at(-1)) column += c === '\t' ? 4 - column % 4 : 1;
+  const left = r.left + pad + column * width - ui.code.scrollLeft, top = r.top + pad + (lines.length - 1) * height - ui.code.scrollTop;
+  if (top < r.top - height || top > r.bottom) return closeChoices();
+  const { offsetWidth: w, offsetHeight: h } = choices, below = top + height + h + 4 < innerHeight;
+  choices.style.left = `${Math.max(8, Math.min(left - 9, innerWidth - w - 8))}px`;
+  choices.style.top = `${below ? top + height + 2 : Math.max(8, top - h - 2)}px`;
+}
+function offer(force = false) {
+  if ((layout.suggest === false && !force) || !SOURCE.test(active().name) || ui.code.selectionStart !== ui.code.selectionEnd) return closeChoices();
+  offered = suggest(ui.code.value, ui.code.selectionStart, { others: project.files.filter(f => f !== active() && SOURCE.test(f.name)), force });
+  if (!offered.items.length) return closeChoices();
+  hideHint();
+  choices.replaceChildren(...offered.items.map((x, i) => {
+    const row = document.createElement('div'), name = document.createElement('b'), about = document.createElement('span');
+    row.id = `choice-${i}`;
+    row.setAttribute('role', 'option');
+    name.className = x.kind && `t-${x.kind}`;
+    name.textContent = x.text;
+    about.textContent = x.detail;
+    row.append(name, about);
+    return row;
+  }));
+  choices.hidden = false;
+  choose(0);
+  placeChoices();
+}
+function accept() {
+  const { insert } = offered.items[chosen];
+  closeChoices();
+  ui.code.focus();
+  ui.code.setSelectionRange(offered.from, ui.code.selectionEnd);
+  document.execCommand('insertText', false, insert);
+  closeChoices();
+}
+/** Returns true when the open list used the key. */
+function choiceKey(e) {
+  if ((e.ctrlKey || e.metaKey) && e.code === 'Space') { e.preventDefault(); offer(true); return true; }
+  if (choices.hidden || e.isComposing) return false;
+  if (e.ctrlKey || e.metaKey || e.altKey || /^(ArrowLeft|ArrowRight|Home|End|PageUp|PageDown)$/.test(e.key)) { closeChoices(); return false; }
+  if (e.key === 'ArrowDown') choose(chosen + 1);
+  else if (e.key === 'ArrowUp') choose(chosen - 1);
+  else if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) accept();
+  else if (e.key === 'Escape') closeChoices();
+  else return false;
+  e.preventDefault();
+  return true;
+}
+choices.addEventListener('pointerdown', e => e.preventDefault());
+choices.addEventListener('mousedown', e => e.preventDefault());
+choices.addEventListener('click', e => {
+  const i = [...choices.children].indexOf(e.target.closest('[role=option]'));
+  if (i >= 0) { chosen = i; accept(); }
+});
+ui.code.addEventListener('blur', closeChoices);
+ui.code.addEventListener('pointerdown', closeChoices);
+addEventListener('resize', () => { if (!choices.hidden) placeChoices(); });
 ui.code.addEventListener('paste', e => {
   const text = (e.clipboardData?.getData('text/plain') ?? '').replace(/\r\n?/g, '\n');
   const start = ui.code.selectionStart, line = ui.code.value.slice(0, start).split('\n').at(-1);
@@ -520,6 +597,7 @@ function tidyFile() {
 $('tidy').onclick = tidyFile;
 let escaped = false;
 ui.code.addEventListener('keydown', e => {
+  if (choiceKey(e)) return;
   if (e.key === 'Tab' && !escaped && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); document.execCommand('insertText', false, '    '); }
   if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
     const line = ui.code.value.slice(0, ui.code.selectionStart).split('\n').at(-1);
@@ -676,7 +754,7 @@ function hintSoon(key, card, box, delay = 350) {
   if (key === hintKey) return;
   const open = !hint.hidden;
   hideHint();
-  if (layout.hints === false || key === null) return;
+  if (layout.hints === false || key === null || !choices.hidden) return;
   hintKey = key;
   hintTimer = setTimeout(() => showHint(card(), box), open ? 80 : delay);
 }
@@ -731,6 +809,13 @@ function setHints(on) {
   if (!on) hideHint();
 }
 setHints(layout.hints !== false);
+function setSuggest(on) {
+  layout.suggest = on;
+  $('suggest').textContent = on ? 'Turn off suggestions' : 'Turn on suggestions';
+  if (!on) closeChoices();
+}
+setSuggest(layout.suggest !== false);
+$('suggest').onclick = () => { setSuggest(layout.suggest === false); keepLayout(); };
 const theme = value => { document.documentElement.dataset.theme = value; };
 const themes = [...$('theme-list').children];
 let keptTheme = 'dark';
